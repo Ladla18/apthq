@@ -1,10 +1,11 @@
 import { API_BASE } from './constants'
 import { API_ROUTES } from './endpoints'
-import { brandConfigAuthHeaders } from './brandConfigAuth'
 import type {
-  BrandConfigEnvelope,
   BrandConfigObject,
   BrokerBrandConfig,
+  HqBrandConfigAll,
+  HqBrandConfigOne,
+  HqBrokerResult,
   PatchAllConfigsBody,
 } from '../types/brandConfig'
 
@@ -24,136 +25,126 @@ export function setBrandConfigToken(token: string): void {
   )
 }
 
-function authHeaders(token: string): HeadersInit {
-  return brandConfigAuthHeaders(token)
+function hqDetailMessage(body: unknown, fallback: string): string {
+  if (!body || typeof body !== 'object') return fallback
+  const detail = (body as { detail?: unknown }).detail
+  if (typeof detail === 'string' && detail.trim()) return detail.trim()
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => {
+        if (!item || typeof item !== 'object') return ''
+        const msg = (item as { msg?: unknown }).msg
+        return typeof msg === 'string' ? msg.trim() : ''
+      })
+      .filter(Boolean)
+    if (messages.length) return messages.join('; ')
+  }
+  return fallback
 }
 
-async function parseBrandConfigError(res: Response): Promise<string> {
+export function hqResultMessage(result: HqBrokerResult): string {
+  if (result.error?.trim()) return result.error.trim()
+  if (result.body) return formatBrandConfigJson(result.body)
+  if (result.status != null) return `Brand request failed (${result.status})`
+  return 'Brand request failed'
+}
+
+export function brokerConfigsFromHqAll(
+  brokers: Record<string, HqBrokerResult> | undefined,
+): BrokerBrandConfig[] {
+  if (!brokers) return []
+  return Object.entries(brokers).flatMap(([broker, result]) => {
+    if (!result.ok || !result.body) return []
+    return [{ brokerName: broker, config: result.body.data ?? {} }]
+  })
+}
+
+async function readJson(res: Response): Promise<unknown> {
   try {
-    const body = (await res.json()) as { message?: string; error?: string }
-    return body.message || body.error || `${res.status} ${res.statusText}`
+    return await res.json()
   } catch {
-    return `${res.status} ${res.statusText}`
+    return null
   }
 }
 
-async function brandConfigGet<T>(
-  path: string,
-  token: string,
-  params?: URLSearchParams,
+async function hqFetch(
+  params: URLSearchParams | undefined,
+  init: RequestInit | undefined,
   signal?: AbortSignal,
-): Promise<BrandConfigEnvelope<T>> {
-  if (!token) throw new Error('Access token required — set it in the Brand Config panel')
-
+): Promise<unknown> {
   const qs = params?.toString()
-  const url = qs ? `${API_BASE}${path}?${qs}` : `${API_BASE}${path}`
-  const res = await fetch(url, { headers: authHeaders(token), signal })
-
-  if (!res.ok) throw new Error(await parseBrandConfigError(res))
-  return res.json() as Promise<BrandConfigEnvelope<T>>
+  const url = qs
+    ? `${API_BASE}${API_ROUTES.brandConfig.config}?${qs}`
+    : `${API_BASE}${API_ROUTES.brandConfig.config}`
+  const res = await fetch(url, { ...init, signal })
+  const body = await readJson(res)
+  if (!res.ok) {
+    throw new Error(hqDetailMessage(body, `${res.status} ${res.statusText}`))
+  }
+  return body
 }
 
-async function brandConfigPatch<T>(
-  path: string,
-  token: string,
-  body: unknown,
+/** One brand. `ok: false` is returned so the editor stays closed. */
+export async function fetchHqBrandConfig(
+  broker: string,
   signal?: AbortSignal,
-): Promise<BrandConfigEnvelope<T>> {
-  if (!token) throw new Error('Access token required — set it in the Brand Config panel')
-
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: 'PATCH',
-    headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  })
-
-  if (!res.ok) throw new Error(await parseBrandConfigError(res))
-  return res.json() as Promise<BrandConfigEnvelope<T>>
+): Promise<HqBrandConfigOne> {
+  const slug = broker.trim()
+  if (!slug || slug === 'all') {
+    throw new Error('Choose one brand. all is read-only.')
+  }
+  const params = new URLSearchParams({ broker: slug })
+  return hqFetch(params, undefined, signal) as Promise<HqBrandConfigOne>
 }
 
-export async function fetchCurrentBrandConfig(
-  token: string,
+/** Every configured brand. A timed-out brand stays in the map with ok: false. */
+export async function fetchHqBrandConfigs(
   configType?: string,
   signal?: AbortSignal,
-): Promise<BrandConfigObject> {
-  const params = new URLSearchParams()
+): Promise<HqBrandConfigAll> {
+  const params = new URLSearchParams({ broker: 'all' })
   if (configType?.trim()) params.set('config_type', configType.trim())
-
-  const envelope = await brandConfigGet<BrandConfigObject>(
-    API_ROUTES.brandConfig.config,
-    token,
-    params,
-    signal,
-  )
-  return envelope.data ?? {}
-}
-
-export async function patchCurrentBrandConfig(
-  token: string,
-  config: BrandConfigObject,
-  signal?: AbortSignal,
-): Promise<BrandConfigObject> {
-  if (!Object.keys(config).length) {
-    throw new Error('Config must contain at least one key')
-  }
-
-  const envelope = await brandConfigPatch<BrandConfigObject>(
-    API_ROUTES.brandConfig.config,
-    token,
-    config,
-    signal,
-  )
-  return envelope.data ?? config
+  return hqFetch(params, undefined, signal) as Promise<HqBrandConfigAll>
 }
 
 export async function fetchAllBrandConfigs(
-  token: string,
-  brokers?: string,
   configType?: string,
   signal?: AbortSignal,
 ): Promise<BrokerBrandConfig[]> {
-  const params = new URLSearchParams()
-  if (brokers?.trim()) params.set('brokers', brokers.trim())
-  if (configType?.trim()) params.set('config_type', configType.trim())
-
-  const envelope = await brandConfigGet<BrokerBrandConfig[]>(
-    API_ROUTES.brandConfig.allConfigs,
-    token,
-    params,
-    signal,
-  )
-  return envelope.data ?? []
+  const all = await fetchHqBrandConfigs(configType, signal)
+  return brokerConfigsFromHqAll(all.brokers)
 }
 
-export async function patchAllBrandConfigs(
-  token: string,
-  body: PatchAllConfigsBody,
+/**
+ * Replaces one brand document. Keys omitted from `config` are deleted upstream.
+ */
+export async function patchHqBrandConfig(
+  broker: string,
+  config: BrandConfigObject,
   signal?: AbortSignal,
-): Promise<BrokerBrandConfig[]> {
-  if (!body.configs?.length) {
-    throw new Error('configs must contain at least one broker entry')
+): Promise<BrandConfigObject> {
+  const slug = broker.trim()
+  if (!slug || slug === 'all') {
+    throw new Error('Choose one brand. all cannot be saved.')
+  }
+  if (!config || !Object.keys(config).length) {
+    throw new Error('At least one config key is required')
   }
 
-  const names = body.configs.map((c) => c.brokerName)
-  if (new Set(names).size !== names.length) {
-    throw new Error('Duplicate brokerName in configs')
-  }
-
-  for (const entry of body.configs) {
-    if (!entry.brokerName?.trim()) throw new Error('Each config must have a brokerName')
-    if (!entry.config || !Object.keys(entry.config).length) {
-      throw new Error(`Config for ${entry.brokerName} must contain at least one key`)
-    }
-  }
-
-  const envelope = await brandConfigPatch<BrokerBrandConfig[]>(
-    API_ROUTES.brandConfig.allConfigs,
-    token,
-    body,
+  const result = (await hqFetch(
+    undefined,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ broker: slug, config }),
+    },
     signal,
-  )
-  return envelope.data ?? body.configs
+  )) as HqBrandConfigOne
+
+  if (!result.ok || !result.body) {
+    throw new Error(hqResultMessage(result))
+  }
+  return result.body.data ?? config
 }
 
 export function parseBrandConfigJson(raw: string): BrandConfigObject {

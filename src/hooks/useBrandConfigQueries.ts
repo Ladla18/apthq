@@ -1,76 +1,47 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  fetchAllBrandConfigs,
-  fetchCurrentBrandConfig,
-  patchAllBrandConfigs,
-  patchCurrentBrandConfig,
+  fetchHqBrandConfig,
+  fetchHqBrandConfigs,
+  patchHqBrandConfig,
 } from '../lib/brandConfigApi'
-import { brandConfigKeys, type BrandConfigFilters } from '../lib/queryKeys'
-import type { BrandConfigObject, PatchAllConfigsBody } from '../types/brandConfig'
+import { brandConfigKeys } from '../lib/queryKeys'
+import type { BrandConfigObject } from '../types/brandConfig'
 
-export function useCurrentBrandConfig(
-  filters: BrandConfigFilters,
-  enabled: boolean,
-) {
+export function useHqBrandConfig(broker: string, enabled: boolean) {
+  const slug = broker.trim()
   return useQuery({
-    queryKey: brandConfigKeys.current(filters),
-    queryFn: ({ signal }) =>
-      fetchCurrentBrandConfig(filters.token, filters.configType, signal),
-    enabled: enabled && Boolean(filters.token),
-    retry: 1,
-    staleTime: 60_000,
+    queryKey: brandConfigKeys.one(slug),
+    queryFn: ({ signal }) => fetchHqBrandConfig(slug, signal),
+    enabled: enabled && slug.length > 0 && slug !== 'all',
+    retry: false,
   })
 }
 
-export function useAllBrandConfigs(
-  filters: BrandConfigFilters,
-  enabled: boolean,
-) {
+export function useHqBrandConfigs(configType: string, enabled: boolean) {
   return useQuery({
-    queryKey: brandConfigKeys.allConfigs(filters),
-    queryFn: ({ signal }) =>
-      fetchAllBrandConfigs(
-        filters.token,
-        filters.brokers,
-        filters.configType,
-        signal,
-      ),
-    enabled: enabled && Boolean(filters.token),
-    retry: 1,
-    staleTime: 60_000,
+    queryKey: brandConfigKeys.every(configType),
+    queryFn: ({ signal }) => fetchHqBrandConfigs(configType, signal),
+    enabled,
+    retry: false,
   })
 }
 
-export function usePatchCurrentBrandConfig(filters: BrandConfigFilters) {
+export function usePatchHqBrandConfig() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (config: BrandConfigObject) =>
-      patchCurrentBrandConfig(filters.token, config),
-    onSuccess: () => {
+    mutationFn: ({
+      broker,
+      config,
+    }: {
+      broker: string
+      config: BrandConfigObject
+    }) => patchHqBrandConfig(broker, config),
+    onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({
-        queryKey: brandConfigKeys.current(filters),
+        queryKey: brandConfigKeys.one(variables.broker.trim()),
       })
-      void queryClient.invalidateQueries({
-        queryKey: brandConfigKeys.allConfigs(filters),
-      })
-    },
-  })
-}
-
-export function usePatchAllBrandConfigs(filters: BrandConfigFilters) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (body: PatchAllConfigsBody) =>
-      patchAllBrandConfigs(filters.token, body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: brandConfigKeys.allConfigs(filters),
-      })
-      void queryClient.invalidateQueries({
-        queryKey: brandConfigKeys.current(filters),
-      })
+      void queryClient.invalidateQueries({ queryKey: brandConfigKeys.all })
     },
   })
 }

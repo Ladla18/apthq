@@ -1,6 +1,6 @@
 import type { BrokerKey } from '../types/dashboard'
 import type { BrokerBrandConfig } from '../types/brandConfig'
-import { fetchAllBrandConfigs, getBrandConfigToken } from './brandConfigApi'
+import { fetchAllBrandConfigs } from './brandConfigApi'
 import { BROKER_NAMES } from './constants'
 
 /** All aptdemo brokers for Health Check v3 fan-out — no auth required for /v3/healthCheck. */
@@ -46,15 +46,12 @@ export function aptdemoBrokersToLabelMap(
   return Object.fromEntries(brokers.map((b) => [b.slug, b.label]))
 }
 
-/** Fetch broker slugs from aptdemo GET /v2/aggregate/all_configs (requires Brand Config token). */
+/** Fetch broker slugs from HQ GET /api/v1/brand-config?broker=all. */
 export async function fetchAptdemoBrokers(
   signal?: AbortSignal,
 ): Promise<AptdemoBrokerEntry[]> {
-  const token = getBrandConfigToken()
-  if (!token) return []
-
   try {
-    const configs = await fetchAllBrandConfigs(token, undefined, undefined, signal)
+    const configs = await fetchAllBrandConfigs(undefined, signal)
     const seen = new Set<string>()
     const result: AptdemoBrokerEntry[] = []
 

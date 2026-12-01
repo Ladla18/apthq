@@ -109,8 +109,8 @@ export function unflattenEntries(entries: KeyValueEntry[]): Record<string, unkno
     if (!key) continue
 
     const parsedVal = parseTypedValue(entry.value, entry.type)
-    const parts = key.split('.').map((p) => p.trim()).filter(Boolean)
-    if (!parts.length) continue
+    const parts = key.split('.').map((part) => part.trim())
+    if (parts.some((part) => part.length === 0)) continue
 
     let current: Record<string, unknown> = root
     for (let i = 0; i < parts.length - 1; i++) {

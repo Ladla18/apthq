@@ -5,6 +5,7 @@ export type MainTab =
   | 'tech'
   | 'healthcheck'
   | 'brandconfig'
+  | 'brandmedia'
   | 'healthcheckv3'
   | 'debugstrategy'
   | 'hqops'

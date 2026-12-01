@@ -187,6 +187,7 @@ export function SubTabs() {
     { id: 'tech', label: 'Tech & System' },
     { id: 'healthcheck', label: 'Health Check API' },
     { id: 'brandconfig', label: 'Brand Config' },
+    { id: 'brandmedia', label: 'Brand Media' },
     { id: 'healthcheckv3', label: 'Health Check v3' },
     { id: 'debugstrategy', label: 'Debug Strategy' },
     { id: 'hqops', label: 'HQ Ops' },

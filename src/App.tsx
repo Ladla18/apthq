@@ -24,6 +24,11 @@ const BrandConfigPanel = lazy(() =>
     default: m.BrandConfigPanel,
   })),
 )
+const BrandMediaPanel = lazy(() =>
+  import('./components/panels/BrandMediaPanel').then((m) => ({
+    default: m.BrandMediaPanel,
+  })),
+)
 const HealthCheckV3Panel = lazy(() =>
   import('./components/panels/HealthCheckV3Panel').then((m) => ({
     default: m.HealthCheckV3Panel,
@@ -63,7 +68,7 @@ const queryClient = new QueryClient({
   },
 })
 
-function TabPanel() {
+function TabPanel({ fill = false }: { fill?: boolean }) {
   const { activeTab } = useDashboard()
 
   const panel = {
@@ -85,6 +90,11 @@ function TabPanel() {
     brandconfig: (
       <ErrorBoundary label="Brand Config">
         <BrandConfigPanel />
+      </ErrorBoundary>
+    ),
+    brandmedia: (
+      <ErrorBoundary label="Brand Media">
+        <BrandMediaPanel />
       </ErrorBoundary>
     ),
     healthcheckv3: (
@@ -116,7 +126,12 @@ function TabPanel() {
 
   return (
     <Suspense fallback={<PanelFallback />}>
-      <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
+      <div
+        role="tabpanel"
+        id={`panel-${activeTab}`}
+        aria-labelledby={`tab-${activeTab}`}
+        className={fill ? 'flex min-h-0 flex-1 flex-col' : undefined}
+      >
         {panel}
       </div>
     </Suspense>
@@ -124,21 +139,28 @@ function TabPanel() {
 }
 
 function DashboardShell() {
-  const { isAuthenticated } = useDashboard()
+  const { isAuthenticated, activeTab } = useDashboard()
+  const fitScreen = activeTab === 'brandconfig' || activeTab === 'brandmedia'
 
   if (!isAuthenticated) {
     return <LoginScreen />
   }
 
   return (
-    <>
+    <div className={fitScreen ? 'flex h-dvh flex-col overflow-hidden' : undefined}>
       <TopNav />
       <SubTabs />
-      <main className="px-4 pb-20 pt-4 sm:px-6 sm:pb-[60px] sm:pt-[22px]">
-        <TabPanel />
+      <main
+        className={
+          fitScreen
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-12 pt-3 sm:px-6'
+            : 'px-4 pb-20 pt-4 sm:px-6 sm:pb-[60px] sm:pt-[22px]'
+        }
+      >
+        <TabPanel fill={fitScreen} />
       </main>
       <FooterBar />
-    </>
+    </div>
   )
 }
 

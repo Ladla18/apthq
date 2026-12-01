@@ -47,18 +47,18 @@ export const hqOpsKeys = {
     [...hqOpsKeys.all, 'orphan-diagnosis', q] as const,
 }
 
-export type BrandConfigFilters = {
-  token: string
-  configType?: string
-  brokers?: string
+export const brandMediaKeys = {
+  all: ['brand-media'] as const,
+  brokers: () => [...brandMediaKeys.all, 'brokers'] as const,
+  list: (broker: string, path: string, page: string) =>
+    [...brandMediaKeys.all, 'list', broker, path, page] as const,
 }
 
 export const brandConfigKeys = {
   all: ['brand-config'] as const,
-  current: (f: BrandConfigFilters) =>
-    [...brandConfigKeys.all, 'current', f] as const,
-  allConfigs: (f: BrandConfigFilters) =>
-    [...brandConfigKeys.all, 'all-configs', f] as const,
+  one: (broker: string) => [...brandConfigKeys.all, 'one', broker] as const,
+  every: (configType?: string) =>
+    [...brandConfigKeys.all, 'every', configType ?? ''] as const,
 }
 
 export const healthV3Keys = {

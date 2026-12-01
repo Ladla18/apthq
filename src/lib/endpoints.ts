@@ -25,10 +25,20 @@ export const API_ROUTES = {
     selectedClientLogin: '/api/v1/active-users/selected-client/login',
   },
 
-  /** Brand Config API — requires Authorization header on all routes */
+  /** HQ brand theme. No login token; HQ adds the upstream signature. */
   brandConfig: {
-    config: '/v2/aggregate/config',
-    allConfigs: '/v2/aggregate/all_configs',
+    config: '/api/v1/brand-config',
+  },
+
+  /** Broker S3 images under brand-media/. Paths are relative to that prefix. */
+  brandMedia: {
+    brokers: '/api/v1/media/brokers',
+    list: '/api/v1/media',
+    preview: '/api/v1/media/preview',
+    files: '/api/v1/media/files',
+    folders: '/api/v1/media/folders',
+    move: '/api/v1/media/move',
+    replicate: '/api/v1/media/replicate',
   },
 
   /** Users & Auth API */

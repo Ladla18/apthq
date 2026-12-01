@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { mediaUploadBroker, uploadMediaFile } from '../../lib/brandMediaApi'
 import {
   flattenObject,
   isHexColor,
@@ -12,6 +13,45 @@ interface DynamicKeyValueEditorProps {
   onChange: (newJsonString: string) => void
   label?: string
   ariaLabel?: string
+  mediaBroker?: string
+}
+
+function canUploadAsset(group: string, key: string): boolean {
+  if (group === 'assets') return true
+  return /(^|\.)(assets|logo|favicon|icon|image)(\.|$)/i.test(key)
+}
+
+function sameEntries(current: KeyValueEntry[], next: KeyValueEntry[]) {
+  if (current.length !== next.length) return false
+  return current.every(
+    (entry, index) =>
+      entry.key === next[index]?.key &&
+      entry.value === next[index]?.value &&
+      entry.type === next[index]?.type,
+  )
+}
+
+function withStableIds(current: KeyValueEntry[], next: KeyValueEntry[]) {
+  const used = new Set<string>()
+  return next.map((entry) => {
+    const match = current.find((item) => item.key === entry.key && !used.has(item.id))
+    if (!match) return entry
+    used.add(match.id)
+    return { ...entry, id: match.id }
+  })
+}
+
+function fieldGroups(entries: { entry: KeyValueEntry; index: number }[]) {
+  const groups = new Map<string, { entry: KeyValueEntry; index: number; label: string }[]>()
+  for (const item of entries) {
+    const dot = item.entry.key.indexOf('.')
+    const group = dot === -1 ? 'General' : item.entry.key.slice(0, dot)
+    const label = dot === -1 ? item.entry.key : item.entry.key.slice(dot + 1)
+    const list = groups.get(group) ?? []
+    list.push({ ...item, label })
+    groups.set(group, list)
+  }
+  return [...groups.entries()]
 }
 
 export function DynamicKeyValueEditor({
@@ -19,17 +59,26 @@ export function DynamicKeyValueEditor({
   onChange,
   label = 'Config Fields',
   ariaLabel = 'Dynamic Form Editor',
+  mediaBroker,
 }: DynamicKeyValueEditorProps) {
   const [mode, setMode] = useState<'form' | 'json'>('form')
   const [entries, setEntries] = useState<KeyValueEntry[]>([])
   const [parseError, setParseError] = useState<string | null>(null)
+  const [filter, setFilter] = useState('')
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const uploadRef = useRef<HTMLInputElement>(null)
+  const uploadIndex = useRef<number | null>(null)
+  const entriesRef = useRef(entries)
+  entriesRef.current = entries
 
-  // Sync entries whenever incoming jsonString changes
   useEffect(() => {
     try {
       const parsed = JSON.parse(jsonString || '{}') as unknown
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        setEntries(flattenObject(parsed as Record<string, unknown>))
+        const flat = flattenObject(parsed as Record<string, unknown>)
+        setEntries((current) => (sameEntries(current, flat) ? current : withStableIds(current, flat)))
         setParseError(null)
       } else {
         setEntries([])
@@ -86,6 +135,23 @@ export function DynamicKeyValueEditor({
     syncEntriesToJson(updated)
   }
 
+  const addToGroup = (group: string) => {
+    setCollapsed((current) => ({ ...current, [group]: false }))
+    setFilter('')
+    const taken = new Set(entries.map((entry) => entry.key))
+    let count = 1
+    let key = group === 'General' ? 'new' : `${group}.new`
+    while (taken.has(key)) {
+      count += 1
+      key = group === 'General' ? `new${count}` : `${group}.new${count}`
+    }
+    if (group === 'colors') {
+      handleAddEntry(key, '#8b5cf6', 'color')
+      return
+    }
+    handleAddEntry(key, '')
+  }
+
   const handleAddEntry = (initialKey = '', initialValue = '', type: KeyValueEntry['type'] = 'string') => {
     const newEntry: KeyValueEntry = {
       id: `entry_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -102,209 +168,264 @@ export function DynamicKeyValueEditor({
     syncEntriesToJson(updated)
   }
 
-  return (
-    <div className="rounded-lg border border-[var(--border2)] bg-[var(--s2)] p-3" aria-label={ariaLabel}>
-      {/* Header bar with Mode switcher */}
-      <div className="mb-3 flex items-center justify-between border-b border-[var(--border2)] pb-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[var(--text)]">{label}</span>
-          <span className="rounded-full bg-[var(--s1)] px-2 py-0.5 font-mono-dm text-[10px] text-[var(--text3)]">
-            {entries.length} {entries.length === 1 ? 'field' : 'fields'}
-          </span>
-        </div>
+  const uploadAsset = async (file: File) => {
+    const index = uploadIndex.current
+    const broker = mediaBroker?.trim()
+    const current = index == null ? undefined : entriesRef.current[index]
+    if (!broker || !current) return
+    setUploadingKey(current.key)
+    setUploadError(null)
+    try {
+      const result = await uploadMediaFile(file, 'assets', broker)
+      const storedAs = mediaUploadBroker(broker)
+      const own = result.brokers?.[storedAs] ?? result.brokers?.[broker]
+      if (!own?.ok || !own.url) {
+        throw new Error(own?.error || `${storedAs} did not accept ${file.name}`)
+      }
+      const latest = entriesRef.current
+      const row = latest[index]
+      if (!row) return
+      const updated = [...latest]
+      updated[index] = { ...row, value: own.url, type: 'string' }
+      syncEntriesToJson(updated)
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Upload failed')
+    } finally {
+      setUploadingKey(null)
+    }
+  }
 
-        <div className="flex items-center rounded-lg border border-[var(--border2)] bg-[var(--s1)] p-0.5">
+  const query = filter.trim().toLowerCase()
+  const visible = entries
+    .map((entry, index) => ({ entry, index }))
+    .filter(
+      ({ entry }) =>
+        !query ||
+        entry.key.toLowerCase().includes(query) ||
+        entry.value.toLowerCase().includes(query),
+    )
+  const groups = fieldGroups(visible)
+  const fieldClass =
+    'h-7 w-full rounded border border-transparent bg-transparent px-1.5 font-mono-dm text-[11px] text-[var(--text)] outline-none hover:border-[var(--border2)] focus:border-[var(--purple)] focus:bg-[var(--s2)]'
+
+  return (
+    <div aria-label={ariaLabel} className="flex h-full min-h-0 flex-col">
+      <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-[var(--text)]">{label}</span>
+        <span className="font-mono-dm text-[10px] text-[var(--text3)]">{entries.length}</span>
+        <input
+          type="search"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Filter key or value"
+          aria-label="Filter fields"
+          className="h-7 min-w-[140px] flex-1 rounded border border-[var(--border2)] bg-[var(--s2)] px-2 font-mono-dm text-[11px] text-[var(--text)] outline-none focus:border-[var(--purple)]"
+        />
+        {mode === 'form' && groups.length > 0 ? (
+          <button
+            type="button"
+            className="text-[11px] text-[var(--text3)] hover:text-[var(--text)]"
+            onClick={() => {
+              const anyOpen = groups.some(([group]) => !collapsed[group])
+              setCollapsed(anyOpen ? Object.fromEntries(groups.map(([group]) => [group, true])) : {})
+            }}
+          >
+            {groups.some(([group]) => !collapsed[group]) ? 'Collapse' : 'Expand'}
+          </button>
+        ) : null}
+        <button type="button" className="act-btn h-7 px-2 text-[11px]" onClick={() => handleAddEntry('', '')}>
+          Add
+        </button>
+        <div className="flex items-center rounded border border-[var(--border2)] bg-[var(--s2)] p-0.5">
           <button
             type="button"
             onClick={() => setMode('form')}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-all ${
-              mode === 'form'
-                ? 'bg-[var(--purple)] text-white shadow-sm'
-                : 'text-[var(--text3)] hover:text-[var(--text)]'
+            className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+              mode === 'form' ? 'bg-[var(--purple)] text-white' : 'text-[var(--text3)]'
             }`}
           >
-            📝 Form View
+            Fields
           </button>
           <button
             type="button"
             onClick={() => setMode('json')}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-all ${
-              mode === 'json'
-                ? 'bg-[var(--purple)] text-white shadow-sm'
-                : 'text-[var(--text3)] hover:text-[var(--text)]'
+            className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+              mode === 'json' ? 'bg-[var(--purple)] text-white' : 'text-[var(--text3)]'
             }`}
           >
-            {'{ }'} Raw JSON
+            JSON
           </button>
         </div>
       </div>
 
       {mode === 'form' ? (
-        <div className="space-y-2.5">
-          {parseError && (
-            <div className="rounded border border-red-500/30 bg-red-500/10 p-2 text-xs text-[var(--red)]">
-              {parseError} — switch to Raw JSON to fix syntax errors.
+        <div className="flex min-h-0 flex-1 flex-col">
+          {parseError ? (
+            <div className="mb-2 rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-[var(--red)]">
+              {parseError}. Switch to JSON to fix the document.
             </div>
-          )}
+          ) : null}
+          {uploadError ? (
+            <div className="mb-2 rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-[var(--red)]">
+              {uploadError}
+            </div>
+          ) : null}
+          <input
+            ref={uploadRef}
+            type="file"
+            accept="image/*,.svg,.ico"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) void uploadAsset(file)
+            }}
+          />
 
           {entries.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[var(--border2)] p-6 text-center">
-              <p className="mb-2 text-xs text-[var(--text3)]">No fields yet. Add a key-value pair below.</p>
-              <button
-                type="button"
-                onClick={() => handleAddEntry('key', 'smc')}
-                className="btn-csv inline-flex items-center gap-1 text-xs"
-              >
-                + Add First Field
-              </button>
-            </div>
+            <p className="py-6 text-center text-xs text-[var(--text3)]">No fields. Use Add.</p>
+          ) : groups.length === 0 ? (
+            <p className="py-6 text-center text-xs text-[var(--text3)]">No fields match that filter.</p>
           ) : (
-            <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
-              {entries.map((entry, idx) => (
-                <div
-                  key={entry.id}
-                  className="flex flex-col gap-2 rounded-lg border border-[var(--border2)] bg-[var(--s1)] p-2.5 transition-all hover:border-[var(--pur-bd)] sm:flex-row sm:items-center"
-                >
-                  {/* Key input */}
-                  <div className="flex-1">
-                    <label className="mb-1 block text-[10px] uppercase tracking-wider text-[var(--text3)]">
-                      Key Name
-                    </label>
-                    <input
-                      type="text"
-                      value={entry.key}
-                      onChange={(e) => handleKeyChange(idx, e.target.value)}
-                      placeholder="e.g. colors.primary"
-                      className="h-7 w-full rounded border border-[var(--border2)] bg-[var(--s2)] px-2 font-mono-dm text-xs text-[var(--text)] outline-none focus:border-[var(--purple)]"
-                    />
-                  </div>
-
-                  {/* Type selector */}
-                  <div className="w-full sm:w-24">
-                    <label className="mb-1 block text-[10px] uppercase tracking-wider text-[var(--text3)]">
-                      Type
-                    </label>
-                    <select
-                      value={entry.type}
-                      onChange={(e) => handleTypeChange(idx, e.target.value as KeyValueEntry['type'])}
-                      className="h-7 w-full rounded border border-[var(--border2)] bg-[var(--s2)] px-1.5 font-mono-dm text-[11px] text-[var(--text2)] outline-none focus:border-[var(--purple)]"
-                    >
-                      <option value="string">Text</option>
-                      <option value="color">Color</option>
-                      <option value="number">Number</option>
-                      <option value="boolean">Boolean</option>
-                      <option value="json">JSON/Array</option>
-                    </select>
-                  </div>
-
-                  {/* Value input */}
-                  <div className="flex-1">
-                    <label className="mb-1 block text-[10px] uppercase tracking-wider text-[var(--text3)]">
-                      Value
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      {entry.type === 'color' && (
-                        <input
-                          type="color"
-                          value={isHexColor(entry.value) ? entry.value : '#8b5cf6'}
-                          onChange={(e) => handleValueChange(idx, e.target.value)}
-                          className="h-7 w-7 cursor-pointer rounded border border-[var(--border2)] bg-transparent p-0 outline-none"
-                          title="Pick color"
-                        />
-                      )}
-
-                      {entry.type === 'boolean' ? (
-                        <select
-                          value={entry.value.toLowerCase() === 'true' ? 'true' : 'false'}
-                          onChange={(e) => handleValueChange(idx, e.target.value)}
-                          className="h-7 w-full rounded border border-[var(--border2)] bg-[var(--s2)] px-2 font-mono-dm text-xs text-[var(--text)] outline-none focus:border-[var(--purple)]"
-                        >
-                          <option value="true">true</option>
-                          <option value="false">false</option>
-                        </select>
-                      ) : (
-                        <input
-                          type={entry.type === 'number' ? 'number' : 'text'}
-                          value={entry.value}
-                          onChange={(e) => handleValueChange(idx, e.target.value)}
-                          placeholder="Value (no quotes needed)"
-                          className="h-7 w-full rounded border border-[var(--border2)] bg-[var(--s2)] px-2 font-mono-dm text-xs text-[var(--text)] outline-none focus:border-[var(--purple)]"
-                        />
-                      )}
+            <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-[var(--border2)] bg-[var(--s1)]">
+              {groups.map(([group, items]) => {
+                const isCollapsed = collapsed[group] ?? false
+                return (
+                  <section key={group} className="border-b border-[var(--border2)] last:border-b-0">
+                    <div className="sticky top-0 z-[1] flex items-center gap-2 bg-[var(--s2)] px-2 py-1">
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        onClick={() => setCollapsed((current) => ({ ...current, [group]: !isCollapsed }))}
+                      >
+                        <span className="w-3 text-[10px] text-[var(--text3)]">{isCollapsed ? '▸' : '▾'}</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text2)]">
+                          {group}
+                        </span>
+                        <span className="font-mono-dm text-[10px] text-[var(--text3)]">{items.length}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-sm leading-none text-[var(--text2)] hover:bg-[var(--s1)] hover:text-[var(--text)]"
+                        aria-label={`Add field to ${group}`}
+                        title={`Add field to ${group}`}
+                        onClick={() => addToGroup(group)}
+                      >
+                        +
+                      </button>
                     </div>
-                  </div>
-
-                  {/* Delete button */}
-                  <div className="pt-2 sm:pt-4">
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteEntry(idx)}
-                      title="Remove field"
-                      className="flex h-7 w-7 items-center justify-center rounded border border-transparent text-[var(--text3)] transition-colors hover:border-red-500/30 hover:bg-red-500/10 hover:text-[var(--red)]"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-              ))}
+                    {isCollapsed
+                      ? null
+                      : items.map(({ entry, index, label: fieldLabel }) => (
+                          <div
+                            key={entry.id}
+                            className="grid grid-cols-[minmax(0,0.9fr)_4.5rem_minmax(0,1.2fr)_1.25rem] items-center gap-1 border-t border-[var(--border2)] px-2 py-0.5"
+                          >
+                            <input
+                              type="text"
+                              value={fieldLabel}
+                              title={entry.key}
+                              aria-label={`Field ${entry.key}`}
+                              onChange={(e) => {
+                                const nextKey =
+                                  group === 'General' ? e.target.value : `${group}.${e.target.value}`
+                                handleKeyChange(index, nextKey)
+                              }}
+                              placeholder="name"
+                              className={fieldClass}
+                            />
+                            <select
+                              value={entry.type}
+                              aria-label={`Type for ${entry.key}`}
+                              onChange={(e) =>
+                                handleTypeChange(index, e.target.value as KeyValueEntry['type'])
+                              }
+                              className={`${fieldClass} text-[var(--text3)]`}
+                            >
+                              <option value="string">text</option>
+                              <option value="color">color</option>
+                              <option value="number">num</option>
+                              <option value="boolean">bool</option>
+                              <option value="json">json</option>
+                            </select>
+                            <div className="flex min-w-0 items-center gap-1">
+                              {mediaBroker && canUploadAsset(group, entry.key) ? (
+                                <button
+                                  type="button"
+                                  className="h-7 shrink-0 rounded border border-[var(--border2)] px-1.5 text-[10px] text-[var(--text2)] hover:text-[var(--text)]"
+                                  disabled={uploadingKey === entry.key}
+                                  onClick={() => {
+                                    uploadIndex.current = index
+                                    uploadRef.current?.click()
+                                  }}
+                                >
+                                  {uploadingKey === entry.key ? '...' : 'Upload'}
+                                </button>
+                              ) : null}
+                              {entry.type === 'color' ? (
+                                <input
+                                  type="color"
+                                  value={isHexColor(entry.value) ? entry.value : '#8b5cf6'}
+                                  onChange={(e) => handleValueChange(index, e.target.value)}
+                                  className="h-5 w-5 shrink-0 cursor-pointer rounded border border-[var(--border2)] bg-transparent p-0"
+                                  aria-label={`Color for ${entry.key}`}
+                                />
+                              ) : null}
+                              {entry.type === 'boolean' ? (
+                                <button
+                                  type="button"
+                                  aria-label={`Value for ${entry.key}`}
+                                  onClick={() =>
+                                    handleValueChange(
+                                      index,
+                                      entry.value.toLowerCase() === 'true' ? 'false' : 'true',
+                                    )
+                                  }
+                                  className={`h-7 rounded px-2 font-mono-dm text-[11px] ${
+                                    entry.value.toLowerCase() === 'true'
+                                      ? 'bg-[var(--live-dim)] text-[var(--live)]'
+                                      : 'bg-[var(--s2)] text-[var(--text3)]'
+                                  }`}
+                                >
+                                  {entry.value.toLowerCase() === 'true' ? 'true' : 'false'}
+                                </button>
+                              ) : (
+                                <input
+                                  type={entry.type === 'number' ? 'number' : 'text'}
+                                  value={entry.value}
+                                  aria-label={`Value for ${entry.key}`}
+                                  onChange={(e) => handleValueChange(index, e.target.value)}
+                                  placeholder="value"
+                                  className={fieldClass}
+                                />
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteEntry(index)}
+                              title={`Remove ${entry.key}`}
+                              aria-label={`Remove ${entry.key}`}
+                              className="text-sm leading-none text-[var(--text3)] hover:text-[var(--red)]"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                  </section>
+                )
+              })}
             </div>
           )}
-
-          {/* Action toolbar to add new keys or common presets */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border2)] pt-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleAddEntry('', '')}
-                className="btn-csv text-xs font-medium"
-              >
-                + Add Field
-              </button>
-
-              <span className="mx-1 text-xs text-[var(--text3)]">| Presets:</span>
-
-              <button
-                type="button"
-                onClick={() => handleAddEntry('colors.primary', '#8b5cf6', 'color')}
-                className="rounded border border-[var(--border2)] bg-[var(--s1)] px-2 py-1 font-mono-dm text-[11px] text-[var(--text2)] transition-colors hover:border-[var(--purple)] hover:text-white"
-              >
-                + Primary Color
-              </button>
-              <button
-                type="button"
-                onClick={() => handleAddEntry('typography.fontSans', '"Inter", sans-serif', 'string')}
-                className="rounded border border-[var(--border2)] bg-[var(--s1)] px-2 py-1 font-mono-dm text-[11px] text-[var(--text2)] transition-colors hover:border-[var(--purple)] hover:text-white"
-              >
-                + Typography
-              </button>
-              <button
-                type="button"
-                onClick={() => handleAddEntry('colors.background', '#0b0f19', 'color')}
-                className="rounded border border-[var(--border2)] bg-[var(--s1)] px-2 py-1 font-mono-dm text-[11px] text-[var(--text2)] transition-colors hover:border-[var(--purple)] hover:text-white"
-              >
-                + Background Color
-              </button>
-            </div>
-
-            <p className="text-[11px] text-[var(--text3)]">
-              No quotes needed — auto-converts to clean JSON.
-            </p>
-          </div>
         </div>
       ) : (
-        <div>
-          <p className="mb-1.5 text-[11px] text-[var(--text3)]">
-            Direct raw JSON editing (quotes and brackets required):
-          </p>
-          <textarea
-            value={jsonString}
-            onChange={(e) => onChange(e.target.value)}
-            rows={12}
-            spellCheck={false}
-            className="w-full rounded-lg border border-[var(--border2)] bg-[var(--s1)] p-3 font-mono-dm text-[11px] leading-snug text-[var(--text2)] outline-none focus:border-[var(--purple)]"
-            aria-label="Raw config JSON editor"
-          />
-        </div>
+        <textarea
+          value={jsonString}
+          onChange={(e) => onChange(e.target.value)}
+          rows={16}
+          spellCheck={false}
+          className="min-h-0 w-full flex-1 resize-none rounded-lg border border-[var(--border2)] bg-[var(--s2)] p-2 font-mono-dm text-[11px] leading-snug text-[var(--text)] outline-none focus:border-[var(--purple)]"
+          aria-label="Raw config JSON editor"
+        />
       )}
     </div>
   )

@@ -62,6 +62,33 @@ describe('jsonFlatten', () => {
     })
   })
 
+  it('keeps a section when a new key has no field name', () => {
+    const entries = [
+      { id: '1', key: 'assets.dark', value: 'https://dark', type: 'string' as const },
+      { id: '2', key: 'assets.light', value: 'https://light', type: 'string' as const },
+      { id: '3', key: 'assets.', value: '', type: 'string' as const },
+    ]
+    expect(unflattenEntries(entries)).toEqual({
+      assets: { dark: 'https://dark', light: 'https://light' },
+    })
+  })
+
+  it('keeps existing fields when a named field is added to the section', () => {
+    const entries = [
+      { id: '1', key: 'assets.dark', value: 'https://dark', type: 'string' as const },
+      { id: '2', key: 'assets.light', value: 'https://light', type: 'string' as const },
+      { id: '3', key: 'assets.new', value: '', type: 'string' as const },
+    ]
+    expect(unflattenEntries(entries)).toEqual({
+      assets: { dark: 'https://dark', light: 'https://light', new: '' },
+    })
+    expect(flattenObject(unflattenEntries(entries)).map((entry) => entry.key).sort()).toEqual([
+      'assets.dark',
+      'assets.light',
+      'assets.new',
+    ])
+  })
+
   it('handles empty or blank keys gracefully', () => {
     const entries = [
       { id: '1', key: '', value: 'ignored', type: 'string' as const },

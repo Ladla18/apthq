@@ -29,9 +29,14 @@ export async function generateTotp(
   view.setUint32(0, Math.floor(counter / 0x100000000), false)
   view.setUint32(4, counter >>> 0, false)
 
+  const secretBytes = base32ToBytes(secret)
+  const keyMaterial = secretBytes.buffer.slice(
+    secretBytes.byteOffset,
+    secretBytes.byteOffset + secretBytes.byteLength,
+  ) as ArrayBuffer
   const key = await crypto.subtle.importKey(
     'raw',
-    base32ToBytes(secret),
+    keyMaterial,
     { name: 'HMAC', hash: 'SHA-1' },
     false,
     ['sign'],

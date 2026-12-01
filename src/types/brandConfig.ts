@@ -19,3 +19,22 @@ export interface BrandConfigApiError {
   status: number
   message: string
 }
+
+export interface HqUpstream {
+  success: boolean
+  message: string
+  data: BrandConfigObject
+}
+
+export interface HqBrokerResult {
+  ok: boolean
+  status: number | null
+  body?: HqUpstream
+  error?: string
+}
+
+export type HqBrandConfigOne = { broker: string } & HqBrokerResult
+
+export interface HqBrandConfigAll {
+  brokers: Record<string, HqBrokerResult>
+}

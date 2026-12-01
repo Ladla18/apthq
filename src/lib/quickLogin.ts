@@ -38,6 +38,12 @@ export function quickLoginForPartner(partnerId: string): QuickLogin | null {
         import.meta.env.VITE_QUICK_LOGIN_GLOBE_PASSWORD,
         import.meta.env.VITE_QUICK_LOGIN_GLOBE_TOTP,
       )
+    case 'navia':
+      return login(
+        import.meta.env.VITE_QUICK_LOGIN_NAVIA_USER,
+        import.meta.env.VITE_QUICK_LOGIN_NAVIA_PASSWORD,
+        import.meta.env.VITE_QUICK_LOGIN_NAVIA_TOTP,
+      )
     default:
       return null
   }

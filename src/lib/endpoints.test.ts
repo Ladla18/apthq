@@ -33,8 +33,12 @@ describe('endpoints', () => {
   })
 
   it('defines brand config routes', () => {
-    expect(API_ROUTES.brandConfig.config).toBe('/v2/aggregate/config')
-    expect(API_ROUTES.brandConfig.allConfigs).toBe('/v2/aggregate/all_configs')
+    expect(API_ROUTES.brandConfig.config).toBe('/api/v1/brand-config')
+  })
+
+  it('defines brand media routes', () => {
+    expect(API_ROUTES.brandMedia.files).toBe('/api/v1/media/files')
+    expect(API_ROUTES.brandMedia.preview).toBe('/api/v1/media/preview')
   })
 
   it('builds analytics query params', () => {
