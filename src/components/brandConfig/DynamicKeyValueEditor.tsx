@@ -41,6 +41,12 @@ function withStableIds(current: KeyValueEntry[], next: KeyValueEntry[]) {
   })
 }
 
+function sectionKey(raw: string): string | null {
+  const name = raw.trim().toLowerCase().replace(/\s+/g, '')
+  if (name === 'general' || !/^[a-z][a-z0-9_-]*$/.test(name)) return null
+  return name
+}
+
 function fieldGroups(entries: { entry: KeyValueEntry; index: number }[]) {
   const groups = new Map<string, { entry: KeyValueEntry; index: number; label: string }[]>()
   for (const item of entries) {
@@ -68,6 +74,8 @@ export function DynamicKeyValueEditor({
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [uploadingKey, setUploadingKey] = useState<string | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [sectionName, setSectionName] = useState('')
+  const [sectionError, setSectionError] = useState<string | null>(null)
   const uploadRef = useRef<HTMLInputElement>(null)
   const uploadIndex = useRef<number | null>(null)
   const entriesRef = useRef(entries)
@@ -152,6 +160,17 @@ export function DynamicKeyValueEditor({
     handleAddEntry(key, '')
   }
 
+  const createSection = (raw: string) => {
+    const name = sectionKey(raw)
+    if (!name) {
+      setSectionError('Use a name like seo or links')
+      return
+    }
+    setSectionError(null)
+    setSectionName('')
+    addToGroup(name)
+  }
+
   const handleAddEntry = (initialKey = '', initialValue = '', type: KeyValueEntry['type'] = 'string') => {
     const newEntry: KeyValueEntry = {
       id: `entry_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -234,6 +253,30 @@ export function DynamicKeyValueEditor({
             {groups.some(([group]) => !collapsed[group]) ? 'Collapse' : 'Expand'}
           </button>
         ) : null}
+        {mode === 'form' ? (
+          <form
+            className="flex items-center gap-1"
+            onSubmit={(event) => {
+              event.preventDefault()
+              createSection(sectionName)
+            }}
+          >
+            <input
+              type="text"
+              value={sectionName}
+              onChange={(event) => {
+                setSectionName(event.target.value)
+                setSectionError(null)
+              }}
+              placeholder="seo"
+              aria-label="New section name"
+              className="h-7 w-24 rounded border border-[var(--border2)] bg-[var(--s2)] px-2 font-mono-dm text-[11px] text-[var(--text)] outline-none focus:border-[var(--purple)]"
+            />
+            <button type="submit" className="act-btn h-7 px-2 text-[11px]">
+              New section
+            </button>
+          </form>
+        ) : null}
         <button type="button" className="act-btn h-7 px-2 text-[11px]" onClick={() => handleAddEntry('', '')}>
           Add
         </button>
@@ -271,6 +314,11 @@ export function DynamicKeyValueEditor({
               {uploadError}
             </div>
           ) : null}
+          {sectionError ? (
+            <div className="mb-2 rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-[var(--red)]">
+              {sectionError}
+            </div>
+          ) : null}
           <input
             ref={uploadRef}
             type="file"
@@ -284,7 +332,7 @@ export function DynamicKeyValueEditor({
           />
 
           {entries.length === 0 ? (
-            <p className="py-6 text-center text-xs text-[var(--text3)]">No fields. Use Add.</p>
+            <p className="py-6 text-center text-xs text-[var(--text3)]">No fields. Type a section name and use New section.</p>
           ) : groups.length === 0 ? (
             <p className="py-6 text-center text-xs text-[var(--text3)]">No fields match that filter.</p>
           ) : (
