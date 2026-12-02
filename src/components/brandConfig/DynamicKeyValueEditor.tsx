@@ -171,8 +171,9 @@ export function DynamicKeyValueEditor({
   const uploadAsset = async (file: File) => {
     const index = uploadIndex.current
     const broker = mediaBroker?.trim()
-    const current = index == null ? undefined : entriesRef.current[index]
-    if (!broker || !current) return
+    if (index == null || !broker) return
+    const current = entriesRef.current[index]
+    if (!current) return
     setUploadingKey(current.key)
     setUploadError(null)
     try {
