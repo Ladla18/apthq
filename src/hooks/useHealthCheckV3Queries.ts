@@ -18,9 +18,7 @@ export function useHealthCheckV3Position(
     queryKey: healthV3Keys.positionService(broker, brokerScope, fetchUrl ?? ''),
     queryFn: ({ signal }) => {
       const trimmedUrl = fetchUrl?.trim()
-      if (trimmedUrl && broker !== 'all') {
-        return fetchHealthCheckV3AtUrl(trimmedUrl, broker, signal)
-      }
+      if (trimmedUrl) return fetchHealthCheckV3AtUrl(trimmedUrl, broker, signal)
       return fetchHealthCheckV3PositionService(broker, [], signal)
     },
     enabled,

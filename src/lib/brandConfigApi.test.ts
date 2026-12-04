@@ -3,10 +3,12 @@ import { API_BASE } from './constants'
 import {
   brokerConfigsFromHqAll,
   fetchHqBrandConfig,
+  fetchHqBrandConfigHistory,
   hqResultMessage,
   parseAllConfigsJson,
   parseBrandConfigJson,
   patchHqBrandConfig,
+  rollbackHqBrandConfig,
 } from './brandConfigApi'
 
 describe('brandConfigApi parsing', () => {
@@ -56,6 +58,14 @@ describe('brandConfigApi parsing', () => {
       'timed out',
     )
   })
+
+  it('turns an HTML 404 page into a short route error', () => {
+    const html =
+      '<!DOCTYPE html><html><body><pre>Cannot GET /v2/hq_dashboard/brand-config</pre></body></html>'
+    expect(hqResultMessage({ ok: false, status: 404, error: html })).toBe(
+      'Route not found (GET /v2/hq_dashboard/brand-config)',
+    )
+  })
 })
 
 describe('brand config HQ requests', () => {
@@ -63,7 +73,8 @@ describe('brand config HQ requests', () => {
     vi.unstubAllGlobals()
   })
 
-  it('loads one brand without an authorization header', async () => {
+  it('loads one brand with the verify-otp bearer token', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'jwt-from-verify' })
     const fetchMock = vi.fn(async () => ({
       ok: true,
       json: async () => ({
@@ -85,7 +96,57 @@ describe('brand config HQ requests', () => {
     expect(result.body?.data.colors).toEqual({ primary: '#E11D48' })
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit | undefined]
     expect(url).toBe(`${API_BASE}/api/v1/brand-config?broker=apt`)
-    expect(init?.headers).toBeUndefined()
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer jwt-from-verify')
+  })
+
+  it('loads history for one brand and rolls a revision back', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            broker: 'apt',
+            ok: true,
+            status: 200,
+            body: {
+              success: true,
+              message: 'Rolled back',
+              data: { changed: true, revision: 7, sourceRevision: 4, diff: [], config: { key: 'apt' } },
+            },
+          }),
+        }
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          broker: 'apt',
+          ok: true,
+          status: 200,
+          body: {
+            success: true,
+            message: 'History fetched',
+            data: {
+              revisions: [{ revision: 4, action: 'update', sourceRevision: null, diff: [], note: null, createdAt: '2026-12-04T00:00:00Z' }],
+              pagination: { currentPage: 1, totalPages: 1, totalCount: 1, limit: 20, hasMore: false },
+            },
+          },
+        }),
+      }
+    })
+    vi.stubGlobal('localStorage', { getItem: () => 'jwt-from-verify' })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const history = await fetchHqBrandConfigHistory('apt')
+    expect(history.revisions[0]?.revision).toBe(4)
+    const historyUrl = new URL(fetchMock.mock.calls[0]?.[0] as string)
+    expect(historyUrl.pathname).toBe('/api/v1/brand-config/history')
+    expect(historyUrl.searchParams.get('broker')).toBe('apt')
+
+    await expect(rollbackHqBrandConfig('apt', 4)).resolves.toEqual({ key: 'apt' })
+    const [, rollbackInit] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(rollbackInit.method).toBe('POST')
+    expect(JSON.parse(String(rollbackInit.body))).toEqual({ broker: 'apt', revision: 4 })
+    expect(new Headers(rollbackInit.headers).get('Authorization')).toBe('Bearer jwt-from-verify')
   })
 
   it('sends the full document on replace and returns the saved copy', async () => {

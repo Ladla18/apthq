@@ -7,7 +7,6 @@ import type {
   HealthV3Stats,
   HealthV3ViewModel,
 } from '../types/healthCheckV3'
-import { resolveHealthV3Brokers } from './aptdemoBrokers'
 import { BROKER_NAMES } from './constants'
 
 export { resolveHealthV3Brokers, HEALTH_V3_ALL_BROKERS } from './aptdemoBrokers'
@@ -420,20 +419,6 @@ export async function fetchHealthCheckV3PositionService(
   _availableBrokers: BrokerKey[],
   signal?: AbortSignal,
 ): Promise<HealthV3ViewModel> {
-  if (broker === 'all') {
-    const slugs = resolveHealthV3Brokers('all')
-    if (!slugs.length) throw new Error('No brokers available to query.')
-
-    const entries = await Promise.all(
-      slugs.map(async (slug) => [slug, await fetchHealthV3AptdemoBroker(slug, signal)] as const),
-    )
-
-    return parseHealthV3FetchResult('all', {
-      brokers: Object.fromEntries(entries),
-      total: slugs.length,
-    })
-  }
-
   const body = await fetchHealthV3AptdemoBroker(broker, signal)
   if (
     body &&

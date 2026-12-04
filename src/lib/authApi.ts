@@ -1,3 +1,4 @@
+import { withAuth } from './authToken'
 import { API_BASE, AUTH_API_BASE } from './constants'
 import { requestOtpUrl, userLoginUrl, verifyOtpUrl } from './endpoints'
 import {
@@ -62,16 +63,19 @@ async function postAuthJson<TBody extends Record<string, unknown>, TResponse>(
   body: TBody,
   signal?: AbortSignal,
 ): Promise<TResponse> {
-  const res = await fetch(`${AUTH_API_BASE}${endpoint}`, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify(body),
-    signal,
-  })
+  const res = await fetch(
+    `${AUTH_API_BASE}${endpoint}`,
+    withAuth({
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify(body),
+      signal,
+    }),
+  )
 
   if (!res.ok) {
     throw new Error(await parseLoginError(res))
@@ -100,14 +104,17 @@ export async function loginUser(
   const endpoint = userLoginUrl(trimmed, from?.trim() || undefined)
   const url = `${API_BASE}${endpoint}`
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    signal,
-  })
+  const res = await fetch(
+    url,
+    withAuth({
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      signal,
+    }),
+  )
 
   if (!res.ok) {
     throw new Error(await parseLoginError(res))

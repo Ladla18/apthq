@@ -59,6 +59,7 @@ export const brandConfigKeys = {
   one: (broker: string) => [...brandConfigKeys.all, 'one', broker] as const,
   every: (configType?: string) =>
     [...brandConfigKeys.all, 'every', configType ?? ''] as const,
+  history: (broker: string) => [...brandConfigKeys.all, 'history', broker] as const,
 }
 
 export const healthV3Keys = {

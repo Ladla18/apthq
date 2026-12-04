@@ -1,7 +1,10 @@
+import { withAuth } from './authToken'
 import { API_BASE } from './constants'
 import { API_ROUTES } from './endpoints'
 import type {
+  BrandConfigHistoryPage,
   BrandConfigObject,
+  BrandConfigRollbackData,
   BrokerBrandConfig,
   HqBrandConfigAll,
   HqBrandConfigOne,
@@ -25,10 +28,19 @@ export function setBrandConfigToken(token: string): void {
   )
 }
 
+function plainApiError(message: string): string {
+  const text = message.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  const missing = text.match(/Cannot (GET|POST|PUT|PATCH|DELETE) (\S+)/i)
+  if (missing) return `Route not found (${missing[1].toUpperCase()} ${missing[2]})`
+  if (text.length > 180) return `${text.slice(0, 177)}...`
+  return text || 'Request failed'
+}
+
 function hqDetailMessage(body: unknown, fallback: string): string {
-  if (!body || typeof body !== 'object') return fallback
+  if (typeof body === 'string') return plainApiError(body)
+  if (!body || typeof body !== 'object') return plainApiError(fallback)
   const detail = (body as { detail?: unknown }).detail
-  if (typeof detail === 'string' && detail.trim()) return detail.trim()
+  if (typeof detail === 'string' && detail.trim()) return plainApiError(detail)
   if (Array.isArray(detail)) {
     const messages = detail
       .map((item) => {
@@ -37,14 +49,33 @@ function hqDetailMessage(body: unknown, fallback: string): string {
         return typeof msg === 'string' ? msg.trim() : ''
       })
       .filter(Boolean)
-    if (messages.length) return messages.join('; ')
+    if (messages.length) return plainApiError(messages.join('; '))
   }
-  return fallback
+  return plainApiError(fallback)
+}
+
+function messageFromBody(body: unknown): string | null {
+  if (!body || typeof body !== 'object') return null
+  const record = body as Record<string, unknown>
+  if (typeof record.error === 'string' && record.error.trim()) return record.error.trim()
+  if (typeof record.message === 'string' && record.message.trim()) return record.message.trim()
+  if (Array.isArray(record.message)) {
+    const parts = record.message
+      .map((item) => {
+        if (!item || typeof item !== 'object') return ''
+        const message = (item as { message?: unknown }).message
+        return typeof message === 'string' ? message.trim() : ''
+      })
+      .filter(Boolean)
+    if (parts.length) return parts.join('; ')
+  }
+  return null
 }
 
 export function hqResultMessage(result: HqBrokerResult): string {
-  if (result.error?.trim()) return result.error.trim()
-  if (result.body) return formatBrandConfigJson(result.body)
+  if (result.error?.trim()) return plainApiError(result.error)
+  const fromBody = messageFromBody(result.body)
+  if (fromBody) return plainApiError(fromBody)
   if (result.status != null) return `Brand request failed (${result.status})`
   return 'Brand request failed'
 }
@@ -67,16 +98,19 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
+function hqUrl(path: string, params?: URLSearchParams): string {
+  const qs = params?.toString()
+  return qs ? `${API_BASE}${path}?${qs}` : `${API_BASE}${path}`
+}
+
+/** HQ still checks the verify-otp access token. The upstream signature is added by HQ. */
 async function hqFetch(
+  path: string,
   params: URLSearchParams | undefined,
   init: RequestInit | undefined,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  const qs = params?.toString()
-  const url = qs
-    ? `${API_BASE}${API_ROUTES.brandConfig.config}?${qs}`
-    : `${API_BASE}${API_ROUTES.brandConfig.config}`
-  const res = await fetch(url, { ...init, signal })
+  const res = await fetch(hqUrl(path, params), withAuth({ ...init, signal }))
   const body = await readJson(res)
   if (!res.ok) {
     throw new Error(hqDetailMessage(body, `${res.status} ${res.statusText}`))
@@ -94,7 +128,7 @@ export async function fetchHqBrandConfig(
     throw new Error('Choose one brand. all is read-only.')
   }
   const params = new URLSearchParams({ broker: slug })
-  return hqFetch(params, undefined, signal) as Promise<HqBrandConfigOne>
+  return hqFetch(API_ROUTES.brandConfig.config, params, undefined, signal) as Promise<HqBrandConfigOne>
 }
 
 /** Every configured brand. A timed-out brand stays in the map with ok: false. */
@@ -104,7 +138,7 @@ export async function fetchHqBrandConfigs(
 ): Promise<HqBrandConfigAll> {
   const params = new URLSearchParams({ broker: 'all' })
   if (configType?.trim()) params.set('config_type', configType.trim())
-  return hqFetch(params, undefined, signal) as Promise<HqBrandConfigAll>
+  return hqFetch(API_ROUTES.brandConfig.config, params, undefined, signal) as Promise<HqBrandConfigAll>
 }
 
 export async function fetchAllBrandConfigs(
@@ -132,6 +166,7 @@ export async function patchHqBrandConfig(
   }
 
   const result = (await hqFetch(
+    API_ROUTES.brandConfig.config,
     undefined,
     {
       method: 'PATCH',
@@ -145,6 +180,64 @@ export async function patchHqBrandConfig(
     throw new Error(hqResultMessage(result))
   }
   return result.body.data ?? config
+}
+
+function requireOneBroker(broker: string): string {
+  const slug = broker.trim()
+  if (!slug || slug === 'all') throw new Error('Choose one brand. all is not a history target.')
+  return slug
+}
+
+export async function fetchHqBrandConfigHistory(
+  broker: string,
+  page = 1,
+  limit = 20,
+  signal?: AbortSignal,
+): Promise<BrandConfigHistoryPage> {
+  const slug = requireOneBroker(broker)
+  const params = new URLSearchParams({
+    broker: slug,
+    page: String(page),
+    limit: String(limit),
+  })
+  const result = (await hqFetch(
+    API_ROUTES.brandConfig.history,
+    params,
+    undefined,
+    signal,
+  )) as HqBrandConfigOne
+  if (!result.ok || !result.body) throw new Error(hqResultMessage(result))
+  const data = result.body.data as unknown as BrandConfigHistoryPage
+  return {
+    revisions: data.revisions ?? [],
+    pagination: data.pagination,
+  }
+}
+
+export async function rollbackHqBrandConfig(
+  broker: string,
+  revision: number,
+  note?: string,
+  signal?: AbortSignal,
+): Promise<BrandConfigObject> {
+  const slug = requireOneBroker(broker)
+  const result = (await hqFetch(
+    API_ROUTES.brandConfig.rollback,
+    undefined,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        broker: slug,
+        revision,
+        ...(note?.trim() ? { note: note.trim() } : {}),
+      }),
+    },
+    signal,
+  )) as HqBrandConfigOne
+  if (!result.ok || !result.body) throw new Error(hqResultMessage(result))
+  const data = result.body.data as unknown as BrandConfigRollbackData
+  return data.config ?? {}
 }
 
 export function parseBrandConfigJson(raw: string): BrandConfigObject {

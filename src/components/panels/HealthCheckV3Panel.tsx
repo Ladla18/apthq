@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useDashboard } from '../../context/DashboardContext'
 import { useHealthCheckV3Position } from '../../hooks/useHealthCheckV3Queries'
-import { HEALTH_V3_ALL_BROKERS, resolveHealthV3Brokers } from '../../lib/aptdemoBrokers'
 import {
   buildHealthV3ResponsePreview,
   HEALTH_V3_POSITION_SERVICE_PATH,
@@ -283,7 +282,6 @@ export function HealthCheckV3Panel() {
         : 'err'
 
   const isBrokerMode = query.data?.mode === 'brokers'
-  const fanOutBrokers = resolveHealthV3Brokers(broker)
 
   return (
     <section>
@@ -297,9 +295,8 @@ export function HealthCheckV3Panel() {
       <div className="mb-3 rounded-[var(--rlg)] border border-[var(--border2)] bg-[var(--s1)] p-3 text-xs leading-relaxed text-[var(--text2)]">
         Uses the aptdemo API{' '}
         <span className="font-mono-dm">{HEALTH_V3_POSITION_SERVICE_PATH}</span>.{' '}
-        <strong>All Brokers</strong> checks{' '}
-        {HEALTH_V3_ALL_BROKERS.length} brokers ({fanOutBrokers.join(', ')}) — no login or token
-        required.
+        <strong>All Brokers</strong> is one request. A single broker sends one request for that
+        broker. No login or token is required.
       </div>
 
       <div className="mb-3 rounded-[var(--rlg)] border border-[var(--border)] bg-[var(--s1)] p-[18px]">

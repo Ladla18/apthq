@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import { requestOtp, verifyOtp } from '../lib/authApi'
+import { AUTH_TOKEN_STORAGE_KEY } from '../lib/authToken'
 import { useDashboardQueries } from '../hooks/useDashboardQueries'
 import { setBrandConfigToken } from '../lib/brandConfigApi'
 import { syncBrokersFromHealth } from '../lib/brokers'
@@ -63,8 +64,31 @@ interface DashboardContextValue {
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null)
-const AUTH_TOKEN_STORAGE_KEY = 'apthq-auth-token'
 const AUTH_EMAIL_STORAGE_KEY = 'apthq-auth-email'
+const ACTIVE_TAB_STORAGE_KEY = 'apthq-active-tab'
+
+const MAIN_TABS = new Set<MainTab>([
+  'analytics',
+  'tech',
+  'healthcheck',
+  'brandconfig',
+  'brandmedia',
+  'healthcheckv3',
+  'debugstrategy',
+  'hqops',
+  'internalredirect',
+  'chattickets',
+])
+
+function storedTab(): MainTab {
+  try {
+    const value = localStorage.getItem(ACTIVE_TAB_STORAGE_KEY)
+    if (value && MAIN_TABS.has(value as MainTab)) return value as MainTab
+  } catch {
+    // Storage can be blocked. Fall back to Analytics.
+  }
+  return 'analytics'
+}
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
   const [broker, setBrokerState] = useState<BrokerKey>('all')
@@ -73,7 +97,15 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   ])
   const [dateRange, setDateRange] = useState<DateRange>(defaultDateRange)
   const [activePreset, setActivePreset] = useState<PeriodPreset | null>('30d')
-  const [activeTab, setActiveTab] = useState<MainTab>('analytics')
+  const [activeTab, setActiveTab] = useState<MainTab>(storedTab)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, activeTab)
+    } catch {
+      // Ignore a blocked write. The in-memory tab still works.
+    }
+  }, [activeTab])
   const [authToken, setAuthToken] = useState<string>(
     () => localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)?.trim() ?? '',
   )
@@ -81,12 +113,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     () => localStorage.getItem(AUTH_EMAIL_STORAGE_KEY)?.trim() || null,
   )
 
-  const analyticsEnabled = activeTab === 'analytics'
+  const signedIn = Boolean(authToken)
+  const analyticsEnabled = signedIn && activeTab === 'analytics'
 
   const { sections, loading, partialErrors, allFailed, apiError, reload } =
     useDashboardQueries(broker, dateRange, {
       analyticsEnabled,
-      healthEnabled: true,
+      healthEnabled: signedIn,
     })
 
   useEffect(() => {

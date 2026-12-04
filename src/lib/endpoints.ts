@@ -25,9 +25,11 @@ export const API_ROUTES = {
     selectedClientLogin: '/api/v1/active-users/selected-client/login',
   },
 
-  /** HQ brand theme. No login token; HQ adds the upstream signature. */
+  /** HQ brand theme. Sends the verify-otp access token. HQ adds the upstream signature. */
   brandConfig: {
     config: '/api/v1/brand-config',
+    history: '/api/v1/brand-config/history',
+    rollback: '/api/v1/brand-config/rollback',
   },
 
   /** Broker S3 images under brand-media/. Paths are relative to that prefix. */

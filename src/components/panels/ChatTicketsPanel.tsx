@@ -3,7 +3,6 @@ import {
   AlertCircle,
   Bot,
   Building2,
-  Calendar,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -36,7 +35,7 @@ import type {
   PartnerTicketDetailResponse,
   PartnerTicketListFilters,
 } from '../../types/chatTickets'
-import { Badge, Pill } from '../ui/Shared'
+import { Pill } from '../ui/Shared'
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All Statuses' },
@@ -673,336 +672,207 @@ export function ChatTicketsPanel() {
     setLimit(20)
   }
 
+  const fieldClass =
+    'h-8 rounded-md border border-[var(--border2)] bg-[var(--bg)] px-2 text-xs text-[var(--text)] outline-none focus:border-[var(--purple)]'
+
   return (
-    <div className="space-y-4">
-      {/* ── TOP HERO & CONTROLS ── */}
-      <div className="flex flex-col justify-between gap-3 rounded-[var(--rlg)] border border-[var(--pur-bd)] bg-gradient-to-r from-[rgba(139,92,246,0.08)] via-[var(--s1)] to-[var(--s1)] p-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--purple)]/15 text-[var(--purple)]">
-              <MessageSquare className="h-4.5 w-4.5" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold text-[var(--text)] sm:text-lg">
-                Partner Chat & Support Desk
-              </h1>
-              <p className="text-xs text-[var(--text2)]">
-                Direct broker ticket management, live multi-party threads, and support response hub
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="strat" className="px-2.5 py-1 text-[10px]">
-            No Auth · user=partner
-          </Badge>
-          <button
-            type="button"
-            className="act-btn flex items-center gap-1.5"
-            onClick={() => fetchList(page)}
-            disabled={loadingList}
-            title="Refresh tickets list"
-          >
-            <RefreshCw className={`h-3 w-3 ${loadingList ? 'animate-spin' : ''}`} />
-            {loadingList ? 'Refreshing…' : 'Refresh'}
-          </button>
-          <button
-            type="button"
-            className="act-btn flex items-center gap-1.5"
-            onClick={() => setShowFilters((v) => !v)}
-            title="Toggle filter controls"
-          >
-            <SlidersHorizontal className="h-3 w-3" />
-            {showFilters ? 'Hide Filters' : 'Show Filters'}
-          </button>
-        </div>
-      </div>
-
-      {/* ── METRIC STATS OVERVIEW ── */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <button
-          type="button"
-          onClick={() => setStatus('')}
-          className={`cursor-pointer rounded-[var(--r)] border p-3 text-left transition-all ${
-            status === ''
-              ? 'border-[var(--pur-bd)] bg-[var(--pur-dim)] ring-1 ring-[var(--purple)]/40'
-              : 'border-[var(--border)] bg-[var(--s1)] hover:border-[var(--border2)]'
-          }`}
-        >
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--text3)]">
-            <span>Total Loaded</span>
-            <MessageSquare className="h-3.5 w-3.5 text-[var(--text3)]" />
-          </div>
-          <div className="font-mono-dm mt-1.5 text-2xl font-semibold text-[var(--text)]">
-            {ticketStats.total}
-          </div>
-          <div className="mt-1 text-[11px] text-[var(--text3)]">All active tickets in scope</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatus('open')}
-          className={`cursor-pointer rounded-[var(--r)] border p-3 text-left transition-all ${
-            status === 'open'
-              ? 'border-emerald-500/40 bg-emerald-500/10 ring-1 ring-emerald-500/40'
-              : 'border-[var(--border)] bg-[var(--s1)] hover:border-emerald-500/30'
-          }`}
-        >
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-            <span>Open Tickets</span>
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          </div>
-          <div className="font-mono-dm mt-1.5 text-2xl font-semibold text-emerald-400">
-            {ticketStats.open}
-          </div>
-          <div className="mt-1 text-[11px] text-[var(--text3)]">Awaiting triage & review</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatus('in_progress')}
-          className={`cursor-pointer rounded-[var(--r)] border p-3 text-left transition-all ${
-            status === 'in_progress'
-              ? 'border-sky-500/40 bg-sky-500/10 ring-1 ring-sky-500/40'
-              : 'border-[var(--border)] bg-[var(--s1)] hover:border-sky-500/30'
-          }`}
-        >
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-sky-400">
-            <span>In Progress</span>
-            <span className="h-2 w-2 rounded-full bg-sky-400" />
-          </div>
-          <div className="font-mono-dm mt-1.5 text-2xl font-semibold text-sky-400">
-            {ticketStats.inProgress}
-          </div>
-          <div className="mt-1 text-[11px] text-[var(--text3)]">Under active investigation</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatus('resolved')}
-          className={`cursor-pointer rounded-[var(--r)] border p-3 text-left transition-all ${
-            status === 'resolved' || status === 'closed'
-              ? 'border-slate-500/40 bg-slate-500/10 ring-1 ring-slate-500/40'
-              : 'border-[var(--border)] bg-[var(--s1)] hover:border-slate-500/30'
-          }`}
-        >
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-300">
-            <span>Resolved / Closed</span>
-            <CheckCircle2 className="h-3.5 w-3.5 text-slate-400" />
-          </div>
-          <div className="font-mono-dm mt-1.5 text-2xl font-semibold text-slate-200">
-            {ticketStats.closed}
-          </div>
-          <div className="mt-1 text-[11px] text-[var(--text3)]">Completed cases</div>
-        </button>
-      </div>
-
-      {/* ── BROKER SCOPE SELECTOR ── */}
-      <div className="rounded-[var(--rlg)] border border-[var(--border)] bg-[var(--s1)] p-3.5">
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Building2 className="h-3.5 w-3.5 text-[var(--purple)]" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text2)]">
-              Authorized Partner Broker Scope
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
+      <section className="shrink-0 overflow-hidden rounded-[var(--rlg)] border border-[var(--border)] bg-[var(--s1)]">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] px-3 py-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+            {(
+              [
+                { key: '', label: 'Loaded', value: ticketStats.total, active: status === '' },
+                { key: 'open', label: 'Open', value: ticketStats.open, active: status === 'open' },
+                {
+                  key: 'in_progress',
+                  label: 'In progress',
+                  value: ticketStats.inProgress,
+                  active: status === 'in_progress',
+                },
+                {
+                  key: 'resolved',
+                  label: 'Resolved',
+                  value: ticketStats.closed,
+                  active: status === 'resolved' || status === 'closed',
+                },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => setStatus(item.key)}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium ${
+                  item.active
+                    ? 'border-[var(--pur-bd)] bg-[var(--pur-dim)] text-[var(--purple)]'
+                    : 'border-transparent bg-[var(--s2)] text-[var(--text2)] hover:text-[var(--text)]'
+                }`}
+              >
+                <span>{item.label}</span>
+                <span className="font-mono-dm text-xs font-semibold text-[var(--text)]">{item.value}</span>
+              </button>
+            ))}
+            <span className="hidden pl-1 text-[11px] text-[var(--text3)] sm:inline">
+              Counts are for the loaded page. Apply to refetch.
             </span>
-            <Pill variant="gray">
-              {selectedBrokers.length} of {availableBrokers.length} active
-            </Pill>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              className="act-btn text-[10px]"
+              className="act-btn flex items-center gap-1.5"
+              onClick={() => setShowFilters((v) => !v)}
+            >
+              <SlidersHorizontal className="h-3 w-3" />
+              {showFilters ? 'Filters' : 'Show filters'}
+            </button>
+            <button
+              type="button"
+              className="btn-csv flex items-center gap-1.5"
+              onClick={() => fetchList(page)}
+              disabled={loadingList}
+            >
+              <RefreshCw className={`h-3 w-3 ${loadingList ? 'animate-spin' : ''}`} />
+              {loadingList ? 'Loading' : 'Refresh'}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 border-b border-[var(--border)] px-3 py-1.5">
+          <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text3)]">
+            Brokers
+          </span>
+          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+            {availableBrokers.map((b) => {
+              const isSelected = selectedBrokers.includes(b.id)
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => toggleBroker(b.id)}
+                  className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-[11px] font-medium ${
+                    isSelected
+                      ? 'border-[var(--pur-bd)] bg-[var(--pur-dim)] text-[var(--purple)]'
+                      : 'border-[var(--border)] bg-transparent text-[var(--text2)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {isSelected ? <Check className="h-3 w-3" /> : null}
+                  {b.label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="hidden shrink-0 items-center gap-1 sm:flex">
+            <button
+              type="button"
+              className="act-btn px-2 text-[10px]"
               onClick={() => setSelectedBrokers(availableBrokers.map((b) => b.id))}
             >
-              Select All
+              All
             </button>
             <button
               type="button"
-              className="act-btn text-[10px]"
-              onClick={() =>
-                activeBroker !== 'all' ? setSelectedBrokers([activeBroker]) : undefined
-              }
+              className="act-btn px-2 text-[10px]"
+              onClick={() => (activeBroker !== 'all' ? setSelectedBrokers([activeBroker]) : undefined)}
               disabled={activeBroker === 'all'}
             >
-              Active Broker Only
+              Current
             </button>
-            <button
-              type="button"
-              className="act-btn text-[10px]"
-              onClick={() => setSelectedBrokers([])}
-            >
+            <button type="button" className="act-btn px-2 text-[10px]" onClick={() => setSelectedBrokers([])}>
               Clear
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {availableBrokers.map((b) => {
-            const isSelected = selectedBrokers.includes(b.id)
-            return (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => toggleBroker(b.id)}
-                className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 ${
-                  isSelected
-                    ? 'border-[var(--pur-bd)] bg-[var(--pur-dim)] text-[var(--purple)] font-semibold shadow-xs'
-                    : 'border-[var(--border2)] bg-[var(--s2)] text-[var(--text2)] hover:border-[var(--border3)] hover:text-[var(--text)]'
-                }`}
-              >
-                {isSelected && <Check className="h-3 w-3 stroke-[2.5]" />}
-                {b.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* ── FILTER & SEARCH TOOLBAR ── */}
-      {showFilters && (
-        <div className="rounded-[var(--rlg)] border border-[var(--border)] bg-[var(--s1)] p-3.5 transition-all">
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
-            {/* Search */}
-            <div className="sm:col-span-2">
-              <label className="text-[11px] font-medium text-[var(--text3)]">
-                Quick Search (ID, User, Subject)
-              </label>
-              <div className="relative mt-1">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text3)]" />
+        {showFilters ? (
+          <div className="flex flex-wrap items-end gap-2 px-3 py-2">
+            <label className="min-w-[180px] flex-1">
+              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-[var(--text3)]">Search</span>
+              <div className="relative">
+                <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text3)]" />
                 <input
                   type="text"
-                  placeholder="Filter loaded tickets…"
+                  placeholder="ID, user, subject"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-8 w-full rounded-lg border border-[var(--border2)] bg-[var(--s2)] pl-8 pr-2.5 text-xs text-[var(--text)] outline-none transition-colors focus:border-[var(--purple)]"
+                  className={`${fieldClass} w-full pl-7`}
                 />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text3)] hover:text-[var(--text)]"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
               </div>
-            </div>
-
-            {/* Status */}
-            <div>
-              <label className="text-[11px] font-medium text-[var(--text3)]">Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="mt-1 h-8 w-full rounded-lg border border-[var(--border2)] bg-[var(--s2)] px-2.5 text-xs text-[var(--text)] outline-none transition-colors focus:border-[var(--purple)]"
-              >
+            </label>
+            <label>
+              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-[var(--text3)]">Status</span>
+              <select value={status} onChange={(e) => setStatus(e.target.value)} className={fieldClass}>
                 {STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
                 ))}
               </select>
-            </div>
-
-            {/* Type */}
-            <div>
-              <label className="text-[11px] font-medium text-[var(--text3)]">Category</label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value)}
-                className="mt-1 h-8 w-full rounded-lg border border-[var(--border2)] bg-[var(--s2)] px-2.5 text-xs text-[var(--text)] outline-none transition-colors focus:border-[var(--purple)]"
-              >
+            </label>
+            <label>
+              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-[var(--text3)]">Type</span>
+              <select value={type} onChange={(e) => setType(e.target.value)} className={fieldClass}>
                 {TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
                 ))}
               </select>
-            </div>
-
-            {/* Unread For */}
-            <div>
-              <label className="text-[11px] font-medium text-[var(--text3)]">Unread State</label>
-              <select
-                value={unreadFor}
-                onChange={(e) => setUnreadFor(e.target.value)}
-                className="mt-1 h-8 w-full rounded-lg border border-[var(--border2)] bg-[var(--s2)] px-2.5 text-xs text-[var(--text)] outline-none transition-colors focus:border-[var(--purple)]"
-              >
+            </label>
+            <label>
+              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-[var(--text3)]">Unread</span>
+              <select value={unreadFor} onChange={(e) => setUnreadFor(e.target.value)} className={fieldClass}>
                 {UNREAD_FOR_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
                 ))}
               </select>
-            </div>
-
-            {/* Limit */}
-            <div>
-              <label className="text-[11px] font-medium text-[var(--text3)]">Page Limit</label>
+            </label>
+            <label>
+              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-[var(--text3)]">From</span>
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClass} />
+            </label>
+            <label>
+              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-[var(--text3)]">To</span>
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClass} />
+            </label>
+            <label>
+              <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-[var(--text3)]">Page size</span>
               <select
                 value={limit}
                 onChange={(e) => setLimit(Number(e.target.value))}
-                className="mt-1 h-8 w-full rounded-lg border border-[var(--border2)] bg-[var(--s2)] px-2.5 text-xs text-[var(--text)] outline-none transition-colors focus:border-[var(--purple)]"
+                className={fieldClass}
               >
                 {[10, 20, 50, 100].map((num) => (
                   <option key={num} value={num}>
-                    {num} tickets
+                    {num}
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
+            <button type="button" className="act-btn mb-0.5 flex h-8 items-center gap-1" onClick={handleResetFilters}>
+              <RotateCcw className="h-3 w-3" />
+              Reset
+            </button>
+            <button
+              type="button"
+              className="btn-csv mb-0.5 flex h-8 items-center gap-1.5"
+              onClick={() => {
+                setPage(1)
+                fetchList(1)
+              }}
+              disabled={loadingList}
+            >
+              <Filter className="h-3 w-3" />
+              {loadingList ? 'Fetching' : 'Fetch'}
+            </button>
           </div>
-
-          {/* Action Row */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="flex items-center gap-1 text-[11px] text-[var(--text3)]">
-                <Calendar className="h-3 w-3" />
-                Date Range:
-              </span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="h-7 rounded-md border border-[var(--border2)] bg-[var(--s2)] px-2 text-[11px] text-[var(--text)] outline-none"
-              />
-              <span className="text-[11px] text-[var(--text3)]">to</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="h-7 rounded-md border border-[var(--border2)] bg-[var(--s2)] px-2 text-[11px] text-[var(--text)] outline-none"
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="act-btn flex items-center gap-1 text-xs"
-                onClick={handleResetFilters}
-              >
-                <RotateCcw className="h-3 w-3" />
-                Reset Filters
-              </button>
-              <button
-                type="button"
-                className="btn-csv flex items-center gap-1.5"
-                onClick={() => fetchList(1)}
-                disabled={loadingList}
-              >
-                <Filter className="h-3 w-3" />
-                {loadingList ? 'Fetching…' : 'Apply & Fetch'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        ) : null}
+      </section>
 
       {/* ── NOTIFICATIONS ── */}
       {error && (
-        <div className="flex items-center justify-between rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-400">
+        <div className="flex shrink-0 items-center justify-between rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
@@ -1014,7 +884,7 @@ export function ChatTicketsPanel() {
       )}
 
       {success && (
-        <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-400">
+        <div className="flex shrink-0 items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{success}</span>
@@ -1026,15 +896,11 @@ export function ChatTicketsPanel() {
       )}
 
       {/* ── MAIN SPLIT WORKSPACE: DIRECTORY & CONVERSATION DESK ── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* LEFT COLUMN: TICKETS DIRECTORY (7 cols) */}
-        <div className="flex flex-col rounded-[var(--rlg)] border border-[var(--pur-bd)] bg-[var(--s1)] lg:col-span-7">
-          {/* Table Header Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 gap-2 lg:grid-cols-12 lg:grid-rows-1">
+        <div className="flex min-h-0 flex-col overflow-hidden rounded-[var(--rlg)] border border-[var(--border)] bg-[var(--s1)] lg:col-span-7">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text2)]">
-                Ticket Directory
-              </span>
+              <span className="text-[13px] font-semibold text-[var(--text)]">Tickets</span>
               <Pill variant="gray">
                 {filteredTickets.length}
                 {filteredTickets.length !== tickets.length && ` of ${tickets.length}`}
@@ -1060,7 +926,7 @@ export function ChatTicketsPanel() {
           </div>
 
           {/* Table Content */}
-          <div className="table-scroll flex-1">
+          <div className="min-h-0 flex-1 overflow-auto">
             <table className="dtable min-w-[720px]">
               <thead>
                 <tr>
@@ -1257,7 +1123,7 @@ export function ChatTicketsPanel() {
           </div>
 
           {/* Table Pagination Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2.5 text-xs text-[var(--text3)]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-3 py-2 text-xs text-[var(--text3)]">
             <div className="flex items-center gap-1.5">
               <span>Showing</span>
               <span className="font-mono-dm font-semibold text-[var(--text)]">
@@ -1299,14 +1165,11 @@ export function ChatTicketsPanel() {
         </div>
 
         {/* RIGHT COLUMN: CONVERSATION & REPLY DESK (5 cols) */}
-        <div className="flex flex-col rounded-[var(--rlg)] border border-[var(--pur-bd)] bg-[var(--s1)] lg:col-span-5">
-          {/* Desk Header */}
-          <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+        <div className="flex min-h-0 flex-col overflow-hidden rounded-[var(--rlg)] border border-[var(--border)] bg-[var(--s1)] lg:col-span-5">
+          <div className="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-3 py-2">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-[var(--purple)]" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text2)]">
-                Conversation Desk
-              </span>
+              <span className="text-[13px] font-semibold text-[var(--text)]">Conversation</span>
             </div>
             {selectedTicketId && (
               <div className="flex items-center gap-1.5">
@@ -1326,12 +1189,12 @@ export function ChatTicketsPanel() {
 
           {/* Desk Body */}
           {loadingDetail ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-12 text-center text-xs text-[var(--text3)]">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-xs text-[var(--text3)]">
               <RefreshCw className="h-6 w-6 animate-spin text-[var(--purple)]" />
               <span>Loading conversation thread…</span>
             </div>
           ) : !selectedTicket ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-12 text-center">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--s2)] text-[var(--text3)]">
                 <MessageSquare className="h-6 w-6 opacity-40" />
               </div>
@@ -1342,9 +1205,8 @@ export function ChatTicketsPanel() {
               </p>
             </div>
           ) : (
-            <div className="flex flex-1 flex-col justify-between">
-              {/* Ticket Details Summary Bar */}
-              <div className="border-b border-[var(--border)] bg-[var(--s2)]/40 p-3.5 text-xs">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="shrink-0 border-b border-[var(--border)] bg-[var(--s2)]/40 p-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {ticketNumber(selectedTicket.ticket) && (
@@ -1432,7 +1294,7 @@ export function ChatTicketsPanel() {
               </div>
 
               {/* Messages Stream */}
-              <div className="flex-1 space-y-3.5 overflow-y-auto p-4 min-h-[340px] max-h-[480px]">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
                 {selectedTicket.messages?.length ? (
                   selectedTicket.messages.map((msg, idx) => {
                     const senderCategory = getMessageSenderCategory(
@@ -1647,7 +1509,7 @@ export function ChatTicketsPanel() {
               </div>
 
               {/* Reply Composer */}
-              <div className="border-t border-[var(--border)] bg-[var(--s2)]/25 p-3.5">
+              <div className="shrink-0 border-t border-[var(--border)] bg-[var(--s2)]/25 p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text2)]">
                     <Send className="h-3 w-3 text-[var(--purple)]" />
@@ -1667,7 +1529,7 @@ export function ChatTicketsPanel() {
                     }
                   }}
                   placeholder="Type support response to user…"
-                  className="h-20 w-full resize-none rounded-lg border border-[var(--border2)] bg-[var(--s2)] p-2.5 text-xs text-[var(--text)] outline-none transition-colors focus:border-[var(--purple)]"
+                  className="h-16 w-full resize-none rounded-lg border border-[var(--border2)] bg-[var(--bg)] p-2.5 text-xs text-[var(--text)] outline-none transition-colors focus:border-[var(--purple)]"
                 />
 
                 {/* Selected File Chips Preview */}

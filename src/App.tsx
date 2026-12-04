@@ -1,9 +1,9 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DashboardProvider, useDashboard } from './context/DashboardContext'
 import { LoginScreen } from './components/auth/LoginScreen'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { FooterBar, SubTabs, TopNav } from './components/layout/Layout'
+import { FooterBar, Sidebar, TopNav } from './components/layout/Layout'
 import { PanelFallback } from './components/ui/Skeleton'
 
 const AnalyticsPanel = lazy(() =>
@@ -140,26 +140,30 @@ function TabPanel({ fill = false }: { fill?: boolean }) {
 
 function DashboardShell() {
   const { isAuthenticated, activeTab } = useDashboard()
-  const fitScreen = activeTab === 'brandconfig' || activeTab === 'brandmedia'
+  const [navOpen, setNavOpen] = useState(false)
+  const fitScreen =
+    activeTab === 'brandconfig' || activeTab === 'brandmedia' || activeTab === 'chattickets'
 
   if (!isAuthenticated) {
     return <LoginScreen />
   }
 
   return (
-    <div className={fitScreen ? 'flex h-dvh flex-col overflow-hidden' : undefined}>
-      <TopNav />
-      <SubTabs />
-      <main
-        className={
-          fitScreen
-            ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-12 pt-3 sm:px-6'
-            : 'px-4 pb-20 pt-4 sm:px-6 sm:pb-[60px] sm:pt-[22px]'
-        }
-      >
-        <TabPanel fill={fitScreen} />
-      </main>
-      <FooterBar />
+    <div className="flex h-dvh overflow-hidden bg-[var(--bg)]">
+      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopNav onOpenMenu={() => setNavOpen(true)} />
+        <main
+          className={
+            fitScreen
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 sm:px-6'
+              : 'min-h-0 flex-1 overflow-auto px-4 py-5 sm:px-6'
+          }
+        >
+          <TabPanel fill={fitScreen} />
+        </main>
+        <FooterBar />
+      </div>
     </div>
   )
 }

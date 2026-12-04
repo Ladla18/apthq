@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { withAuth } from '../../lib/authToken'
 import {
   browseMedia,
   createMediaFolder,
@@ -19,6 +20,41 @@ import { Badge, SectionHeader } from '../ui/Shared'
 
 const controlClass =
   'h-7 rounded border border-[var(--border2)] bg-[var(--s2)] px-2 font-mono-dm text-[11px] text-[var(--text)] outline-none focus:border-[var(--purple)]'
+
+function MediaPreview({ broker, path, alt }: { broker: string; path: string; alt: string }) {
+  const [src, setSrc] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let objectUrl = ''
+    let active = true
+    setSrc(null)
+    void fetch(mediaPreviewUrl(broker, path), withAuth({ signal: controller.signal }))
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (!active || !blob) return
+        objectUrl = URL.createObjectURL(blob)
+        setSrc(objectUrl)
+      })
+      .catch(() => {
+        if (active) setSrc(null)
+      })
+    return () => {
+      active = false
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [broker, path])
+
+  if (!src) return null
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className="max-h-40 w-full rounded border border-[var(--border2)] bg-[var(--s2)] object-contain"
+    />
+  )
+}
 
 function formatSize(size: number): string {
   if (size < 1024) return `${size} B`
@@ -331,11 +367,7 @@ export function BrandMediaPanel() {
                 </p>
                 <span className="shrink-0 text-[10px] text-[var(--text3)]">{formatSize(selected.size)}</span>
               </div>
-              <img
-                src={mediaPreviewUrl(broker, selected.path)}
-                alt={selected.name}
-                className="max-h-40 w-full rounded border border-[var(--border2)] bg-[var(--s2)] object-contain"
-              />
+              <MediaPreview broker={broker} path={selected.path} alt={selected.name} />
               <button
                 type="button"
                 className="truncate text-left font-mono-dm text-[10px] text-[var(--text3)] hover:text-[var(--text)]"

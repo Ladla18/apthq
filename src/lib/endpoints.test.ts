@@ -34,6 +34,8 @@ describe('endpoints', () => {
 
   it('defines brand config routes', () => {
     expect(API_ROUTES.brandConfig.config).toBe('/api/v1/brand-config')
+    expect(API_ROUTES.brandConfig.history).toBe('/api/v1/brand-config/history')
+    expect(API_ROUTES.brandConfig.rollback).toBe('/api/v1/brand-config/rollback')
   })
 
   it('defines brand media routes', () => {

@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useDashboard } from '../../context/DashboardContext'
 import {
   useHqBrandConfig,
+  useHqBrandConfigHistory,
   useHqBrandConfigs,
   usePatchHqBrandConfig,
+  useRollbackHqBrandConfig,
 } from '../../hooks/useBrandConfigQueries'
 import {
   formatBrandConfigJson,
@@ -43,7 +45,9 @@ export function BrandConfigPanel() {
 
   const oneQuery = useHqBrandConfig(activeSlug, tabActive)
   const allQuery = useHqBrandConfigs(allConfigType, tabActive && loadAll)
+  const history = useHqBrandConfigHistory(activeSlug, tabActive && editorOpen)
   const patch = usePatchHqBrandConfig()
+  const rollback = useRollbackHqBrandConfig()
 
   useEffect(() => {
     if (!oneQuery.isError) return
@@ -100,6 +104,23 @@ export function BrandConfigPanel() {
   const loadTypedBrand = (event?: FormEvent) => {
     event?.preventDefault()
     openBrand(slugInput)
+  }
+
+  const restore = (revision: number) => {
+    rollback.mutate(
+      { broker: activeSlug, revision },
+      {
+        onSuccess: (saved) => {
+          const formatted = formatBrandConfigJson(saved)
+          setDraft(formatted)
+          setBaseline(formatted)
+          setEditorOpen(true)
+          setKeyCount(String(Object.keys(saved).length))
+          setSaveError(null)
+        },
+        onError: (err) => setSaveError(err.message),
+      },
+    )
   }
 
   const save = () => {
@@ -266,17 +287,49 @@ export function BrandConfigPanel() {
           ) : !editorOpen && oneError ? (
             <SectionError message={oneError} onRetry={() => void oneQuery.refetch()} />
           ) : editorOpen ? (
-            <div className="min-h-0 flex-1">
-              <DynamicKeyValueEditor
-                jsonString={draft}
-                onChange={(value) => {
-                  setDraft(value)
-                  setSaveError(null)
-                }}
-                label="Document"
-                ariaLabel="Brand config editor"
-                mediaBroker={activeSlug}
-              />
+            <div className="flex min-h-0 flex-1 flex-col">
+              <details className="mb-2 shrink-0 rounded border border-[var(--border2)] px-2 py-1">
+                <summary className="cursor-pointer text-[11px] text-[var(--text3)]">
+                  History{history.data ? ` ${history.data.revisions.length}` : ''}
+                </summary>
+                {history.isError ? (
+                  <p className="py-1 text-[11px] text-[var(--red)]">{history.error.message}</p>
+                ) : history.isFetching && !history.data ? (
+                  <p className="py-1 text-[11px] text-[var(--text3)]">Loading revisions...</p>
+                ) : (
+                  <ul className="max-h-28 overflow-auto py-1">
+                    {(history.data?.revisions ?? []).map((item) => (
+                      <li key={item.revision} className="flex items-center gap-2 py-0.5 text-[11px]">
+                        <span className="font-mono-dm text-[var(--text2)]">v{item.revision}</span>
+                        <span className="text-[var(--text3)]">{item.action}</span>
+                        <span className="min-w-0 flex-1 truncate text-[var(--text3)]">
+                          {item.note || item.createdAt}
+                        </span>
+                        <button
+                          type="button"
+                          className="act-btn h-6 px-1.5"
+                          disabled={rollback.isPending}
+                          onClick={() => restore(item.revision)}
+                        >
+                          Restore
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </details>
+              <div className="min-h-0 flex-1">
+                <DynamicKeyValueEditor
+                  jsonString={draft}
+                  onChange={(value) => {
+                    setDraft(value)
+                    setSaveError(null)
+                  }}
+                  label="Document"
+                  ariaLabel="Brand config editor"
+                  mediaBroker={activeSlug}
+                />
+              </div>
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-[var(--border2)] px-4 py-10 text-center text-sm text-[var(--text3)]">

@@ -1,3 +1,4 @@
+import { withAuth } from './authToken'
 import { API_BASE, AUTH_API_BASE } from './constants'
 import { API_ROUTES, selectedClientLoginUrl } from './endpoints'
 import type {
@@ -37,7 +38,7 @@ async function apiGetJson<T>(
 ): Promise<T> {
   const qs = params?.toString()
   const url = qs ? `${API_BASE}${path}?${qs}` : `${API_BASE}${path}`
-  const res = await fetch(url, { signal })
+  const res = await fetch(url, withAuth({ signal }))
   let body: unknown = null
   try {
     body = await res.json()
@@ -119,20 +120,23 @@ export async function redirectSelectedClientLogin(
   const path = selectedClientLoginUrl(query.brokerName)
   const url = `${AUTH_API_BASE}${path}`
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify({
-      user_id: query.userId,
-      password: query.password,
-      otp: query.otp,
+  const res = await fetch(
+    url,
+    withAuth({
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        user_id: query.userId,
+        password: query.password,
+        otp: query.otp,
+      }),
+      signal,
     }),
-    signal,
-  })
+  )
 
   let body: unknown = null
   try {

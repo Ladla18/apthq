@@ -1,3 +1,4 @@
+import { withAuth } from './authToken'
 import { DEFAULT_API_PROXY_TARGET } from './constants'
 import type { DebugStrategyFieldRow, DebugStrategyResult } from '../types/debugStrategy'
 
@@ -129,10 +130,13 @@ export async function fetchDebugStrategy(
   if (!trimmedStrategy) throw new Error('Strategy ID is required')
   if (!trimmedSession) throw new Error('Session UUID is required')
 
-  const res = await fetch(debugStrategyUrl(trimmedStrategy, trimmedSession), {
-    headers: { Accept: 'application/json' },
-    signal,
-  })
+  const res = await fetch(
+    debugStrategyUrl(trimmedStrategy, trimmedSession),
+    withAuth({
+      headers: { Accept: 'application/json' },
+      signal,
+    }),
+  )
 
   let body: unknown
   try {
