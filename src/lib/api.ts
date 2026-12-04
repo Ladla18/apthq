@@ -1,4 +1,4 @@
-import { withAuth } from './authToken'
+import { authFetch } from './authToken'
 import { API_BASE } from './constants'
 import {
   API_ROUTES,
@@ -24,7 +24,7 @@ async function apiGet<T>(
 ): Promise<T> {
   const qs = params.toString()
   const url = qs ? `${API_BASE}${path}?${qs}` : `${API_BASE}${path}`
-  const res = await fetch(url, withAuth({ signal }))
+  const res = await authFetch(url, { signal })
   if (!res.ok) throw new Error(`${path} failed (${res.status})`)
   return res.json() as Promise<T>
 }
@@ -33,7 +33,7 @@ async function apiGetPath<T>(
   path: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, withAuth({ signal }))
+  const res = await authFetch(`${API_BASE}${path}`, { signal })
   if (!res.ok) throw new Error(`${path} failed (${res.status})`)
   return res.json() as Promise<T>
 }
@@ -108,7 +108,7 @@ export async function fetchStrategies(
 // ── Health (broker list for dropdown) ──
 
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthData | null> {
-  const res = await fetch(`${API_BASE}${API_ROUTES.health}`, withAuth({ signal }))
+  const res = await authFetch(`${API_BASE}${API_ROUTES.health}`, { signal })
   return res.ok ? (res.json() as Promise<HealthData>) : null
 }
 

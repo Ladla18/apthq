@@ -3,11 +3,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import { requestOtp, verifyOtp } from '../lib/authApi'
-import { AUTH_TOKEN_STORAGE_KEY } from '../lib/authToken'
+import { AUTH_TOKEN_STORAGE_KEY, onUnauthorized } from '../lib/authToken'
 import { useDashboardQueries } from '../hooks/useDashboardQueries'
 import { setBrandConfigToken } from '../lib/brandConfigApi'
 import { syncBrokersFromHealth } from '../lib/brokers'
@@ -224,6 +225,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setAuthToken('')
     setAuthEmail(null)
   }
+
+  const logoutRef = useRef(logout)
+  logoutRef.current = logout
+
+  useEffect(() => onUnauthorized(() => logoutRef.current()), [])
 
   const value: DashboardContextValue = {
     broker,

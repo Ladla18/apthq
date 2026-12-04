@@ -1,4 +1,4 @@
-import { withAuth } from './authToken'
+import { authFetch } from './authToken'
 import { API_BASE } from './constants'
 import { API_ROUTES } from './endpoints'
 import type {
@@ -110,7 +110,7 @@ async function hqFetch(
   init: RequestInit | undefined,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  const res = await fetch(hqUrl(path, params), withAuth({ ...init, signal }))
+  const res = await authFetch(hqUrl(path, params), { ...init, signal })
   const body = await readJson(res)
   if (!res.ok) {
     throw new Error(hqDetailMessage(body, `${res.status} ${res.statusText}`))

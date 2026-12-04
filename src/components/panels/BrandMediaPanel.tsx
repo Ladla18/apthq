@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { withAuth } from '../../lib/authToken'
+import { authFetch } from '../../lib/authToken'
 import {
   browseMedia,
   createMediaFolder,
@@ -29,7 +29,7 @@ function MediaPreview({ broker, path, alt }: { broker: string; path: string; alt
     let objectUrl = ''
     let active = true
     setSrc(null)
-    void fetch(mediaPreviewUrl(broker, path), withAuth({ signal: controller.signal }))
+    void authFetch(mediaPreviewUrl(broker, path), { signal: controller.signal })
       .then((res) => (res.ok ? res.blob() : null))
       .then((blob) => {
         if (!active || !blob) return

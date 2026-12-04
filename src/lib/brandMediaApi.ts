@@ -1,4 +1,4 @@
-import { withAuth } from './authToken'
+import { authFetch } from './authToken'
 import { API_BASE } from './constants'
 import { API_ROUTES } from './endpoints'
 import type {
@@ -39,7 +39,7 @@ async function readBody(res: Response): Promise<unknown> {
 }
 
 async function mediaFetch(url: string, init?: RequestInit, signal?: AbortSignal): Promise<unknown> {
-  const res = await fetch(url, withAuth({ ...init, signal }))
+  const res = await authFetch(url, { ...init, signal })
   const body = await readBody(res)
   if (!res.ok) {
     throw new Error(detailMessage(body, `${res.status} ${res.statusText}`))

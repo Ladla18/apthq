@@ -18,3 +18,22 @@ export function withAuth(init?: RequestInit): RequestInit {
   }
   return { ...init, headers }
 }
+
+const unauthorizedListeners = new Set<() => void>()
+
+/** Fires when an HQ request that sent the login token gets HTTP 401. */
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener)
+  return () => unauthorizedListeners.delete(listener)
+}
+
+/** HQ fetch. A 401 on a request that carried the login token ends the session. */
+export async function authFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const next = withAuth(init)
+  const sentToken = new Headers(next.headers).has('Authorization')
+  const res = await fetch(input, next)
+  if (sentToken && res.status === 401) {
+    unauthorizedListeners.forEach((listener) => listener())
+  }
+  return res
+}

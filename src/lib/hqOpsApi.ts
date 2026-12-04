@@ -1,4 +1,4 @@
-import { withAuth } from './authToken'
+import { authFetch, withAuth } from './authToken'
 import { API_BASE, AUTH_API_BASE } from './constants'
 import { API_ROUTES, selectedClientLoginUrl } from './endpoints'
 import type {
@@ -38,7 +38,7 @@ async function apiGetJson<T>(
 ): Promise<T> {
   const qs = params?.toString()
   const url = qs ? `${API_BASE}${path}?${qs}` : `${API_BASE}${path}`
-  const res = await fetch(url, withAuth({ signal }))
+  const res = await authFetch(url, { signal })
   let body: unknown = null
   try {
     body = await res.json()

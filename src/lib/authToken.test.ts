@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AUTH_TOKEN_STORAGE_KEY, getAuthToken, withAuth } from './authToken'
+import { AUTH_TOKEN_STORAGE_KEY, authFetch, getAuthToken, onUnauthorized, withAuth } from './authToken'
 import { fetchMainActivity } from './api'
 
 describe('auth token', () => {
@@ -27,5 +27,31 @@ describe('auth token', () => {
   it('leaves requests unchanged when no token is saved', () => {
     vi.stubGlobal('localStorage', { getItem: () => null })
     expect(withAuth({ signal: undefined })).toEqual({ signal: undefined })
+  })
+
+  it('ends the session when an authenticated request is unauthorized', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === AUTH_TOKEN_STORAGE_KEY ? 'jwt-from-verify' : null),
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 401, ok: false })))
+    const onExpire = vi.fn()
+    const stop = onUnauthorized(onExpire)
+
+    await authFetch('/api/v1/users')
+
+    expect(onExpire).toHaveBeenCalledOnce()
+    stop()
+  })
+
+  it('keeps the session when a request without a token is unauthorized', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null })
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 401, ok: false })))
+    const onExpire = vi.fn()
+    const stop = onUnauthorized(onExpire)
+
+    await authFetch('/api/v1/auth/verify-otp')
+
+    expect(onExpire).not.toHaveBeenCalled()
+    stop()
   })
 })
