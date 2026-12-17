@@ -10,6 +10,9 @@ import {
   hasStrategyMix,
   percent,
   scopeLabel,
+  SEGMENT_IDS,
+  SEGMENT_INFO,
+  SEGMENT_INFO_RANGE,
   splitCombinations,
 } from './deepAnalytics'
 import type {
@@ -39,9 +42,23 @@ const filters: DeepAnalyticsFilters = {
   mode: 'default',
   asOf: '',
   range: { start: '2026-12-01', end: '2026-12-05' },
-  strategyId: '',
   segments: [],
 }
+
+describe('segment info', () => {
+  it('has a short description for every segment', () => {
+    for (const id of SEGMENT_IDS) {
+      expect(SEGMENT_INFO[id], id).toBeTruthy()
+      expect(SEGMENT_INFO[id].length, id).toBeLessThan(110)
+    }
+  })
+
+  it('keeps the range wording for N1 and N2 short too', () => {
+    for (const text of Object.values(SEGMENT_INFO_RANGE)) {
+      expect(text.length).toBeLessThan(110)
+    }
+  })
+})
 
 describe('percent helpers', () => {
   it('rounds to one decimal and guards a zero total', () => {
@@ -123,10 +140,11 @@ describe('buildDeepAnalyticsQuery', () => {
     ).toEqual({ broker: 'all', from: '2026-12-01', to: '2026-12-05' })
   })
 
-  it('adds segments and a trimmed strategy id', () => {
-    expect(
-      buildDeepAnalyticsQuery('all', { ...filters, segments: ['L1'], strategyId: ' s1 ' }),
-    ).toEqual({ broker: 'all', segments: ['L1'], strategyId: 's1' })
+  it('adds the selected segments', () => {
+    expect(buildDeepAnalyticsQuery('all', { ...filters, segments: ['L1'] })).toEqual({
+      broker: 'all',
+      segments: ['L1'],
+    })
   })
 })
 

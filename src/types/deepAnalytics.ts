@@ -38,7 +38,6 @@ export interface DeepAnalyticsFilters {
   mode: 'default' | 'range'
   asOf: string
   range: { start: string; end: string }
-  strategyId: string
   segments: string[]
 }
 
@@ -48,5 +47,4 @@ export interface DeepAnalyticsQuery {
   from?: string
   to?: string
   segments?: string[]
-  strategyId?: string
 }

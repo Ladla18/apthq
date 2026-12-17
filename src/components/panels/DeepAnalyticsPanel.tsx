@@ -26,13 +26,12 @@ function initialFilters(): DeepAnalyticsFilters {
     mode: 'default',
     asOf: '',
     range: rangeFromPreset('7d'),
-    strategyId: '',
     segments: [],
   }
 }
 
 function isDefaultFilters(f: DeepAnalyticsFilters): boolean {
-  return f.mode === 'default' && !f.asOf && !f.strategyId.trim() && f.segments.length === 0
+  return f.mode === 'default' && !f.asOf && f.segments.length === 0
 }
 
 function FilterBar({
@@ -110,15 +109,6 @@ function FilterBar({
           <DateRangePicker value={draft.range} onChange={(range) => onChange({ ...draft, range })} />
         )}
 
-        <input
-          type="text"
-          className={`${inputClass} w-full sm:w-[220px]`}
-          placeholder="Strategy ID (optional)"
-          value={draft.strategyId}
-          onChange={(e) => onChange({ ...draft, strategyId: e.target.value })}
-          aria-label="Strategy ID filter"
-        />
-
         <button
           type="button"
           className="act-btn act-btn-primary ml-auto"
@@ -136,8 +126,8 @@ function FilterBar({
       )}
       {draft.mode === 'range' && (
         <p className="mt-2 mb-0 text-[11px] text-[var(--text3)]">
-          Both days are included (IST). Only activity inside the range is counted, so L2, L3 and N5
-          are not applicable.
+          Both days are included (IST). Only activity inside the range is counted. "Active" means
+          the last 14 days of the range, so L2, L3 and N5 need a range longer than 14 days.
         </p>
       )}
 
@@ -259,6 +249,7 @@ export function DeepAnalyticsPanel() {
                     segment={segment}
                     totalInScope={data.total_in_scope}
                     variant={group.variant}
+                    isRange={data.mode === 'range'}
                   />
                 ))}
               </div>

@@ -39,18 +39,13 @@ describe('deepAnalyticsParams', () => {
     expect(params.has('to')).toBe(false)
   })
 
-  it('joins segments and trims the strategy id', () => {
-    const params = deepAnalyticsParams({
-      broker: 'all',
-      segments: ['L1', 'N6'],
-      strategyId: '  abc-123 ',
-    })
+  it('joins segments', () => {
+    const params = deepAnalyticsParams({ broker: 'all', segments: ['L1', 'N6'] })
     expect(params.get('segments')).toBe('L1,N6')
-    expect(params.get('strategy_id')).toBe('abc-123')
   })
 
-  it('omits empty segments and a blank strategy id', () => {
-    const params = deepAnalyticsParams({ broker: 'all', segments: [], strategyId: '   ' })
+  it('omits empty segments', () => {
+    const params = deepAnalyticsParams({ broker: 'all', segments: [] })
     expect(params.toString()).toBe('broker=all')
   })
 })

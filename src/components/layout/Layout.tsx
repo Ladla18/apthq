@@ -298,7 +298,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                         onClose()
                       }}
                       onKeyDown={(e) => onKeyDown(e, index)}
-                      className={`flex h-8 items-center gap-2 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors ${
+                      className={`flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors ${
                         selected
                           ? 'bg-[var(--pur-dim)] text-[var(--purple)]'
                           : 'text-[var(--text2)] hover:bg-[var(--s2)] hover:text-[var(--text)]'

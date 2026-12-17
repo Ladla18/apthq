@@ -29,6 +29,34 @@ export const SEGMENT_GROUPS: {
   { id: 'never_built', label: 'Never built', hint: 'N1–N6', variant: 'user' },
 ]
 
+/** One-line meaning of each segment, shown in the card's info tooltip. */
+export const SEGMENT_INFO: Record<string, string> = {
+  L1: 'Has made a real live trade, and the latest one was in the last 14 days.',
+  L2: 'Made live trades before, but none in the last 14 days. Net live P&L is positive.',
+  L3: 'Same as L2, but net live P&L is zero or negative.',
+  L4: 'Tried live trading (orders or positions) but has no successful or closed live trade.',
+  L5: 'Has a live strategy switched on but no live order or position yet.',
+  V1: 'Paper trades only. Net paper P&L is positive and logged in during the last 14 days.',
+  V2: 'Paper trades only. Net paper P&L is positive but no login in the last 14 days.',
+  V3: 'Paper trades only. Net paper P&L is zero or negative and logged in during the last 14 days.',
+  V4: 'Paper trades only. Net paper P&L is zero or negative and no login in the last 14 days.',
+  S1: 'Created a strategy, but it never ran or fired a signal.',
+  S2: 'Has a strategy whose signals fired, but no trade followed.',
+  S3: 'Built strategies, then deleted all of them. Never traded.',
+  N1: 'Signed up in the last 14 days and has not built a strategy yet.',
+  N2: 'No strategy, but logged in on 4 or more different days in the last 14 days.',
+  N3: 'No strategy, but used the AI builder or ran a backtest.',
+  N4: 'No strategy. Logged in on 2 or more days, latest login in the last 14 days.',
+  N5: 'No strategy. Logged in on 2 or more days, but none in the last 14 days.',
+  N6: 'No strategy. Visited on a single day only.',
+}
+
+/** Wording that differs in a custom range (N1 and N2 look at the whole range, not the last 14 days). */
+export const SEGMENT_INFO_RANGE: Record<string, string> = {
+  N1: 'Signed up inside the range and has not built a strategy yet.',
+  N2: 'No strategy, but logged in on 4 or more different days inside the range.',
+}
+
 export const STRATEGY_TYPE_META: Record<StrategyType, { label: string; color: string }> = {
   INDICATOR: { label: 'Indicator', color: '#3b82f6' },
   MANUAL: { label: 'Manual', color: '#22c55e' },
@@ -64,7 +92,6 @@ export function buildDeepAnalyticsQuery(
     query.asOf = filters.asOf
   }
   if (filters.segments.length) query.segments = [...filters.segments]
-  if (filters.strategyId.trim()) query.strategyId = filters.strategyId.trim()
   return query
 }
 

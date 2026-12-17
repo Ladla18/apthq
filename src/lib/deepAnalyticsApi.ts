@@ -12,8 +12,6 @@ export function deepAnalyticsParams(query: DeepAnalyticsQuery): URLSearchParams 
     params.set('as_of', query.asOf)
   }
   if (query.segments?.length) params.set('segments', query.segments.join(','))
-  const strategyId = query.strategyId?.trim()
-  if (strategyId) params.set('strategy_id', strategyId)
   return params
 }
 
