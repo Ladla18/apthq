@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import {
   Activity,
   Bug,
+  ChartNoAxesColumn,
   Images,
   LayoutDashboard,
   LogIn,
@@ -43,6 +44,7 @@ const NAV: { label: string; items: { id: MainTab; label: string; icon: LucideIco
       { id: 'hqops', label: 'HQ Ops', icon: Wrench },
       { id: 'debugstrategy', label: 'Debug Strategy', icon: Bug },
       { id: 'internalredirect', label: 'Internal Redirect', icon: LogIn },
+      { id: 'deepanalytics', label: 'Deep Analytics', icon: ChartNoAxesColumn },
       { id: 'chattickets', label: 'Chat Tickets', icon: MessagesSquare },
     ],
   },

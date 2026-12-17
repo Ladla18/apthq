@@ -19,6 +19,8 @@ export const API_ROUTES = {
     orderPlacement: '/api/v1/health-check/order-placement-service',
   },
 
+  deepUserAnalytics: '/api/v1/deep-user-analytics',
+
   webhookSignals: '/api/v1/webhook-signals',
   orphanDiagnosis: '/api/v1/orphan-diagnosis',
   activeUsers: {

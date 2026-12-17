@@ -31,7 +31,7 @@ function formatApiError(path: string, status: number, body: unknown): string {
   return `${path} failed (${status})`
 }
 
-async function apiGetJson<T>(
+export async function apiGetJson<T>(
   path: string,
   params?: URLSearchParams,
   signal?: AbortSignal,

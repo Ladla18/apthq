@@ -10,6 +10,7 @@ export type MainTab =
   | 'debugstrategy'
   | 'hqops'
   | 'internalredirect'
+  | 'deepanalytics'
   | 'chattickets'
 export type TechTab = 'tokens' | 'servers'
 export type PeriodPreset = '7d' | '30d' | '90d' | 'ytd'

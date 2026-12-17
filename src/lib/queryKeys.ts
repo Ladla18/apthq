@@ -47,6 +47,18 @@ export const hqOpsKeys = {
     [...hqOpsKeys.all, 'orphan-diagnosis', q] as const,
 }
 
+export const deepAnalyticsKeys = {
+  all: ['deep-analytics'] as const,
+  query: (q: {
+    broker: string
+    asOf?: string
+    from?: string
+    to?: string
+    segments?: string[]
+    strategyId?: string
+  }) => [...deepAnalyticsKeys.all, q] as const,
+}
+
 export const brandMediaKeys = {
   all: ['brand-media'] as const,
   brokers: () => [...brandMediaKeys.all, 'brokers'] as const,
