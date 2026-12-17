@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import {
   Activity,
   Bug,
+  ChartNoAxesColumn,
   Images,
   LayoutDashboard,
   LogIn,
@@ -43,6 +44,7 @@ const NAV: { label: string; items: { id: MainTab; label: string; icon: LucideIco
       { id: 'hqops', label: 'HQ Ops', icon: Wrench },
       { id: 'debugstrategy', label: 'Debug Strategy', icon: Bug },
       { id: 'internalredirect', label: 'Internal Redirect', icon: LogIn },
+      { id: 'deepanalytics', label: 'Deep Analytics', icon: ChartNoAxesColumn },
       { id: 'chattickets', label: 'Chat Tickets', icon: MessagesSquare },
     ],
   },
@@ -296,7 +298,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                         onClose()
                       }}
                       onKeyDown={(e) => onKeyDown(e, index)}
-                      className={`flex h-8 items-center gap-2 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors ${
+                      className={`flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors ${
                         selected
                           ? 'bg-[var(--pur-dim)] text-[var(--purple)]'
                           : 'text-[var(--text2)] hover:bg-[var(--s2)] hover:text-[var(--text)]'

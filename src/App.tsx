@@ -49,6 +49,11 @@ const InternalUserRedirectPanel = lazy(() =>
     default: m.InternalUserRedirectPanel,
   })),
 )
+const DeepAnalyticsPanel = lazy(() =>
+  import('./components/panels/DeepAnalyticsPanel').then((m) => ({
+    default: m.DeepAnalyticsPanel,
+  })),
+)
 const ChatTicketsPanel = lazy(() =>
   import('./components/panels/ChatTicketsPanel').then((m) => ({
     default: m.ChatTicketsPanel,
@@ -115,6 +120,11 @@ function TabPanel({ fill = false }: { fill?: boolean }) {
     internalredirect: (
       <ErrorBoundary label="Internal User Redirect">
         <InternalUserRedirectPanel />
+      </ErrorBoundary>
+    ),
+    deepanalytics: (
+      <ErrorBoundary label="Deep Analytics">
+        <DeepAnalyticsPanel />
       </ErrorBoundary>
     ),
     chattickets: (

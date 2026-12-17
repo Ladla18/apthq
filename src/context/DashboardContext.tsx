@@ -78,6 +78,7 @@ const MAIN_TABS = new Set<MainTab>([
   'debugstrategy',
   'hqops',
   'internalredirect',
+  'deepanalytics',
   'chattickets',
 ])
 
