@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 const DEFAULT_API_PROXY_TARGET =
-  'https://c2p2zbo6k4tyzszf2abtukmrwa0aktcx.lambda-url.ap-south-1.on.aws'
+  'https://eyy2fivl27m4hs4jajs3ixyl6u0nvdgg.lambda-url.ap-south-1.on.aws'
 
 const DEFAULT_V2_PROXY_TARGET = 'https://api.aptdemo.atoms.trade'
 

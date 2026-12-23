@@ -1,7 +1,7 @@
 import type { BrokerKey, ServerRow, TokenRow } from '../types/dashboard'
 
 export const DEFAULT_API_PROXY_TARGET =
-  'https://c2p2zbo6k4tyzszf2abtukmrwa0aktcx.lambda-url.ap-south-1.on.aws'
+  'https://eyy2fivl27m4hs4jajs3ixyl6u0nvdgg.lambda-url.ap-south-1.on.aws'
 
 /** Client-side API base. Defaults to direct upstream API host (no proxy). */
 export const API_BASE =
